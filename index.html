@@ -173,7 +173,7 @@
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
           <div class="flex items-center gap-2">
             <span class="text-slate-400">Progresso geral:</span>
-            <span id="stat-progress-text" class="font-semibold text-slate-100 tabular-nums">0/14 (0%)</span>
+            <span id="stat-progress-text" class="font-semibold text-slate-100 tabular-nums">0/15 (0%)</span>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-slate-400">Entregas recebidas:</span>
@@ -181,7 +181,7 @@
           </div>
           <div class="flex items-center gap-2">
             <span class="text-slate-400">Exibindo:</span>
-            <span id="stat-visible-text" class="font-semibold text-slate-200 tabular-nums">14 tarefas</span>
+            <span id="stat-visible-text" class="font-semibold text-slate-200 tabular-nums">15 tarefas</span>
           </div>
           <a href="#backlog-section" class="flex items-center gap-2 hover:text-slate-100 transition-colors">
             <span class="text-slate-400">Backlog futuro:</span>
@@ -674,6 +674,16 @@
         done: false,
       },
       {
+        id: 't7',
+        category: 'p2',
+        title: 'Finalizar plano de corte e cotar MDF Greige',
+        start: '2026-12-29',
+        end: '2027-01-15',
+        type: 'exec',
+        done: false,
+        dependency: 'Aproveitar a mesma ida de cotação do MDF Greige para comprar localmente o pinus 4×2 cm da Prateleira de Filamentos.',
+      },
+      {
         id: 't6',
         category: 'p2',
         title: 'Conversão da gaveta do servidor em nicho + frente em PETG/tecido acústico',
@@ -683,13 +693,43 @@
         done: false,
       },
       {
-        id: 't7',
+        id: 't15',
         category: 'p2',
-        title: 'Finalizar plano de corte e cotar MDF Greige',
-        start: '2026-12-29',
-        end: '2027-01-15',
+        title: 'Prateleira / Rack de Filamentos DIY (inspirada no BIQU Panda Feed Rack)',
+        start: '2027-01-02',
+        end: '2027-01-11',
         type: 'exec',
         done: false,
+        addedInPatch: true,
+        independentFromBench: true,
+        priorityTag: 'Média-alta · Pré-requisito org.',
+        dependency: 'Independente da conclusão da bancada de 2,30 m. Depende apenas da serra circular DCA (02–03/01) ou corte manual + compra local do pinus 4×2 cm. Flanges em PETG podem ser adiantados em paralelo.',
+        details: [
+          {
+            label: 'Objetivo',
+            value: 'Liberar antecipadamente o espaço ocupado na parede sob o criado-mudo, armazenando carretéis abertos (3 andares superiores) e caixas fechadas inclinadas (2 andares inferiores).',
+          },
+          {
+            label: 'Colunas e travas laterais',
+            value: '1 fardo de 5 ripas de pinus 4×2 cm × 1,50 m (ou 3 barras de 3 m de sarrafo aparelhado compradas localmente na mesma ida para cotar o MDF Greige).',
+          },
+          {
+            label: 'Travessas horizontais',
+            value: 'Reaproveitamento dos bastões redondos de 19 mm já disponíveis em casa (10 barras horizontais; vão máximo recomendado de 60–65 cm).',
+          },
+          {
+            label: 'Conexões em PETG',
+            value: 'Flanges/suportes laterais impressos em PETG para abraçar a ripa 4×2 cm e encaixar os bastões de 19 mm, incluindo o desnível para inclinação das caixas nos 2 andares inferiores.',
+          },
+          {
+            label: 'Acabamento e estabilidade',
+            value: 'Pré-furo + cola + parafusos, mão-francesa diagonal traseira para esquadro e acabamento com seladora/stain ou spray preto fosco.',
+          },
+          {
+            label: 'Dependência e adiantamento',
+            value: 'Não depende da bancada de 2,30 m. Depende só da serra circular DCA (02–03/01) ou serrote + pinus. Modelagem e impressão dos flanges em PETG podem rodar em paralelo sem ferramentas de corte.',
+          },
+        ],
       },
       {
         id: 't8',
@@ -746,6 +786,7 @@
         end: '2027-02-14',
         type: 'exec',
         done: false,
+        dependency: 'Avaliar após a Prateleira / Rack de Filamentos DIY (02/01–11/01) estar em uso para definir se os carretéis abertos precisarão de proteção extra.',
       },
       {
         id: 't14',
@@ -876,10 +917,21 @@
     // =========================================================================
     // STATE MANAGEMENT & PERSISTENCE
     // =========================================================================
+    const DEFAULT_TASK_MAP = Object.fromEntries(DEFAULT_TASKS.map((t) => [t.id, t]));
+    const expandedTaskIds = new Set();
+
+    function cloneTask(t) {
+      return {
+        ...t,
+        details: Array.isArray(t.details) ? t.details.map((d) => ({ ...d })) : undefined,
+      };
+    }
+
     function cloneDefaults() {
       return {
         version: 2,
-        tasks: DEFAULT_TASKS.map((t) => ({ ...t })),
+        migratedDefaults: DEFAULT_TASKS.map((t) => t.id),
+        tasks: DEFAULT_TASKS.map(cloneTask),
         deliveries: DEFAULT_DELIVERIES.map((d) => ({ ...d })),
         backlog: DEFAULT_BACKLOG.map((b) => ({ ...b })),
         viewMode: 'daily',
@@ -894,10 +946,12 @@
         const parsed = JSON.parse(raw);
         if (!parsed || !Array.isArray(parsed.tasks)) return cloneDefaults();
         const defaults = cloneDefaults();
-        return {
-          version: 2,
-          tasks: parsed.tasks.map((t) => ({
-            id: String(t.id || 't-' + Math.random().toString(36).slice(2, 8)),
+
+        const loadedTasks = parsed.tasks.map((t) => {
+          const id = String(t.id || 't-' + Math.random().toString(36).slice(2, 8));
+          const def = DEFAULT_TASK_MAP[id];
+          return {
+            id,
             category: CATEGORY_MAP[t.category] ? t.category : 'p1',
             title: String(t.title || 'Sem título'),
             start: /^\d{4}-\d{2}-\d{2}$/.test(t.start) ? t.start : EXEC_START_ISO,
@@ -905,7 +959,42 @@
             type: TYPE_LABELS[t.type] ? t.type : 'exec',
             done: Boolean(t.done),
             custom: Boolean(t.custom),
-          })),
+            independentFromBench: Boolean(t.independentFromBench ?? def?.independentFromBench),
+            priorityTag: t.priorityTag || def?.priorityTag || '',
+            dependency: t.dependency || def?.dependency || '',
+            details: Array.isArray(t.details)
+              ? t.details
+              : Array.isArray(def?.details)
+                ? def.details.map((d) => ({ ...d }))
+                : undefined,
+          };
+        });
+
+        const migratedDefaults = Array.isArray(parsed.migratedDefaults)
+          ? [...parsed.migratedDefaults]
+          : [];
+
+        // Auto-inject newly introduced default tasks once for existing v2 localStorage users
+        for (const defTask of DEFAULT_TASKS) {
+          if (defTask.addedInPatch && !migratedDefaults.includes(defTask.id)) {
+            if (!loadedTasks.some((t) => t.id === defTask.id)) {
+              const insertBeforeIdx = loadedTasks.findIndex((t) => t.id === 't8');
+              if (insertBeforeIdx >= 0 && defTask.category === 'p2') {
+                loadedTasks.splice(insertBeforeIdx, 0, cloneTask(defTask));
+              } else {
+                loadedTasks.push(cloneTask(defTask));
+              }
+            }
+          }
+          if (!migratedDefaults.includes(defTask.id)) {
+            migratedDefaults.push(defTask.id);
+          }
+        }
+
+        return {
+          version: 2,
+          migratedDefaults,
+          tasks: loadedTasks,
           deliveries: Array.isArray(parsed.deliveries) && parsed.deliveries.length > 0
             ? parsed.deliveries.map((d) => ({ ...d, received: Boolean(d.received) }))
             : defaults.deliveries,
@@ -1300,6 +1389,28 @@
                </button>`
             : '';
 
+          const hasDetails = Array.isArray(task.details) && task.details.length > 0;
+          const isExpanded = hasDetails && expandedTaskIds.has(task.id);
+
+          const independentBadgeHTML = task.independentFromBench
+            ? `<span class="inline-flex items-center rounded border border-teal-500/40 bg-teal-500/10 px-1.5 py-0 text-[10px] font-medium text-teal-300">Independente da bancada</span>`
+            : '';
+
+          const priorityBadgeHTML = task.priorityTag
+            ? `<span class="inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-300">${escapeHTML(task.priorityTag)}</span>`
+            : '';
+
+          const detailsToggleBtnHTML = hasDetails
+            ? `<button
+                 type="button"
+                 onclick="toggleTaskDetails(event, '${task.id}')"
+                 class="inline-flex items-center gap-0.5 rounded border border-slate-700/80 bg-surface-950 hover:border-slate-500 px-1.5 py-0 text-[10px] font-medium text-slate-300 transition-colors cursor-pointer"
+                 aria-expanded="${isExpanded}"
+               >
+                 ${isExpanded ? 'Ocultar ▲' : 'Detalhes ▼'}
+               </button>`
+            : '';
+
           bodyHTML += `
             <div class="group flex border-b border-slate-800/60 hover:bg-surface-850/45 transition-colors">
               <!-- Checklist Cell -->
@@ -1317,6 +1428,9 @@
                   <div class="mt-1 flex flex-wrap items-center gap-1.5">
                     <span class="text-[10px] text-slate-500 tabular-nums">${formatBRShort(task.start)} → ${formatBRShort(task.end)}</span>
                     <span class="inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-medium ${TYPE_BADGE_CLASSES[task.type]}">${TYPE_LABELS[task.type]}</span>
+                    ${independentBadgeHTML}
+                    ${priorityBadgeHTML}
+                    ${detailsToggleBtnHTML}
                   </div>
                 </div>
                 ${deleteBtnHTML}
@@ -1341,6 +1455,33 @@
               </div>
             </div>
           `;
+
+          if (isExpanded) {
+            bodyHTML += `
+              <div class="border-b border-slate-800/80 bg-surface-950/70">
+                <div class="sticky left-0 z-20 max-w-[min(100vw-2.5rem,1150px)] px-4 sm:px-6 py-3.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-300">Especificação &amp; Dependências</span>
+                    <button
+                      type="button"
+                      onclick="toggleTaskDetails(event, '${task.id}')"
+                      class="text-[11px] text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+                    >
+                      Fechar detalhes
+                    </button>
+                  </div>
+                  <dl class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    ${task.details.map((d) => `
+                      <div class="rounded-lg border border-slate-800/90 bg-surface-900/90 px-3 py-2.5">
+                        <dt class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${escapeHTML(d.label)}</dt>
+                        <dd class="mt-1 text-xs leading-relaxed text-slate-300">${escapeHTML(d.value)}</dd>
+                      </div>
+                    `).join('')}
+                  </dl>
+                </div>
+              </div>
+            `;
+          }
         }
       }
 
@@ -1704,11 +1845,34 @@
     // =========================================================================
     const tooltipEl = document.getElementById('gantt-tooltip');
 
+    function toggleTaskDetails(ev, id) {
+      ev.stopPropagation();
+      if (expandedTaskIds.has(id)) {
+        expandedTaskIds.delete(id);
+      } else {
+        expandedTaskIds.add(id);
+      }
+      renderGantt();
+    }
+
     function showTaskTooltip(ev, id) {
       const task = state.tasks.find((t) => t.id === id);
       if (!task) return;
       const cat = CATEGORY_MAP[task.category];
       const days = diffDays(parseISO(task.start), parseISO(task.end)) + 1;
+
+      const metaBadges = [
+        task.independentFromBench
+          ? `<span class="inline-flex items-center rounded border border-teal-500/40 bg-teal-500/15 px-1.5 py-0.5 text-[10px] font-medium text-teal-300">Independente da bancada</span>`
+          : '',
+        task.priorityTag
+          ? `<span class="inline-flex items-center rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">${escapeHTML(task.priorityTag)}</span>`
+          : '',
+      ].filter(Boolean).join('');
+
+      const depBlock = task.dependency
+        ? `<p class="pt-1 border-t border-slate-800/80 text-[11px] leading-snug text-slate-300"><span class="text-slate-400 font-medium">Nota / Dep.:</span> ${escapeHTML(task.dependency)}</p>`
+        : '';
 
       tooltipEl.innerHTML = `
         <div class="space-y-1.5">
@@ -1717,11 +1881,13 @@
             <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${escapeHTML(cat.name)}</span>
           </div>
           <p class="font-medium text-slate-100 leading-snug">${escapeHTML(task.title)}</p>
+          ${metaBadges ? `<div class="flex flex-wrap gap-1.5">${metaBadges}</div>` : ''}
           <div class="pt-1 border-t border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
             <span class="tabular-nums">${formatBR(task.start)} → ${formatBR(task.end)} (${days} ${days === 1 ? 'dia' : 'dias'})</span>
             <span class="text-slate-300 font-medium">${TYPE_LABELS[task.type]}</span>
             <span class="${task.done ? 'text-emerald-400 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : 'Pendente'}</span>
           </div>
+          ${depBlock}
           <p class="text-[10px] text-slate-500">Clique para alternar status</p>
         </div>
       `;
