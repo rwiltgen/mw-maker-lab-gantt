@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MW Maker Lab &amp; Projetos — Cronograma Gantt &amp; Checklist</title>
+  <meta name="description" content="Cronograma Gantt interativo e checklist de execução do MW Maker Lab &amp; Projetos (26/12/2026 a 14/02/2027), com acompanhamento de entregas, filtros e persistência local." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f131b'/%3E%3Crect x='5' y='8' width='12' height='4' rx='2' fill='%23f59e0b'/%3E%3Crect x='9' y='14' width='15' height='4' rx='2' fill='%230ea5e9'/%3E%3Crect x='13' y='20' width='14' height='4' rx='2' fill='%2310b981'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              950: '#0a0d12',
+              900: '#0f131b',
+              850: '#141923',
+              800: '#19202d',
+              700: '#232c3d',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0a0d12;
+      color: #e2e8f0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle tactile scrollbars */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f131b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #283246;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #384660;
+    }
+
+    /* Hatched pattern for waiting tasks */
+    .bar-waiting {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(245, 158, 11, 0.28),
+        rgba(245, 158, 11, 0.28) 6px,
+        rgba(15, 19, 27, 0.65) 6px,
+        rgba(15, 19, 27, 0.65) 12px
+      );
+      border: 1px dashed rgba(251, 191, 36, 0.75);
+    }
+
+    /* Flexible bar subtle texture */
+    .bar-flexible {
+      background-image: repeating-linear-gradient(
+        90deg,
+        rgba(148, 163, 184, 0.14) 0px,
+        rgba(148, 163, 184, 0.14) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+      border: 1px dotted rgba(148, 163, 184, 0.65);
+    }
+
+    /* Completed bar state */
+    .bar-done {
+      background: rgba(16, 185, 129, 0.22) !important;
+      background-image: none !important;
+      border: 1px solid rgba(16, 185, 129, 0.55) !important;
+    }
+
+    /* Sticky left column shadow when scrolled */
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+      box-shadow: 6px 0 14px -8px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Smooth tooltip animation */
+    #gantt-tooltip {
+      pointer-events: none;
+      transition: opacity 110ms ease, transform 110ms ease;
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .toast-enter {
+      animation: toastIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Date input calendar icon color */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-slate-200 selection:bg-amber-500/30 selection:text-amber-100">
+
+  <div class="mx-auto max-w-[1600px] px-3 sm:px-6 py-5 sm:py-7 space-y-5">
+
+    <!-- HEADER -->
+    <header class="rounded-xl border border-slate-800/90 bg-surface-900/95 p-4 sm:p-6 shadow-lg shadow-black/30">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/25 shrink-0" aria-hidden="true">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 0 0 4.486-6.336l-3.276 3.277a3.004 3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" />
+              </svg>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
+              MW Maker Lab &amp; Projetos
+            </h1>
+            <span class="inline-flex items-center rounded-md bg-slate-800/90 px-2.5 py-0.5 text-xs font-medium text-slate-300 border border-slate-700/80">
+              26/12/2026 — 14/02/2027
+            </span>
+          </div>
+          <p class="text-sm text-slate-400">
+            Cronograma Gantt e checklist operacional · 51 dias de janela · Salvamento automático local
+          </p>
+        </div>
+
+        <!-- Key Dates & Execution Callout -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs">
+            <span class="h-2 w-2 rounded-full bg-rose-400 shrink-0"></span>
+            <span class="text-rose-200 font-medium">Hoje:</span>
+            <span class="text-rose-100 font-semibold tabular-nums">Sáb, 26/12/2026</span>
+          </div>
+          <div class="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-xs">
+            <span class="h-2 w-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span class="text-emerald-200 font-medium">Início efetivo:</span>
+            <span class="text-emerald-100 font-semibold tabular-nums">Seg, 28/12/2026</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Strip -->
+      <div class="mt-4 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Progresso geral:</span>
+            <span id="stat-progress-text" class="font-semibold text-slate-100 tabular-nums">0/14 (0%)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Entregas recebidas:</span>
+            <span id="stat-deliveries-text" class="font-semibold text-slate-100 tabular-nums">0/4</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Exibindo:</span>
+            <span id="stat-visible-text" class="font-semibold text-slate-200 tabular-nums">14 tarefas</span>
+          </div>
+        </div>
+        <div class="w-full sm:w-56 h-2 rounded-full bg-surface-800 overflow-hidden border border-slate-800">
+          <div id="stat-progress-bar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTROLS BAR -->
+    <section aria-label="Controles e filtros" class="rounded-xl border border-slate-800/90 bg-surface-900/90 p-3.5 sm:p-4 space-y-3.5">
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <!-- Category Filters -->
+        <div id="category-filters" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar por categoria">
+          <!-- Rendered via JS -->
+        </div>
+
+        <!-- View Mode & Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Daily / Weekly Toggle -->
+          <div class="inline-flex rounded-lg border border-slate-700/80 bg-surface-950 p-0.5" role="group" aria-label="Escala do Gantt">
+            <button
+              id="btn-view-daily"
+              type="button"
+              class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+              onclick="setViewMode('daily')"
+            >
+              Diária
+            </button>
+            <button
+              id="btn-view-weekly"
+              type="button"
+              class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors"
+              onclick="setViewMode('weekly')"
+            >
+              Semanal
+            </button>
+          </div>
+
+          <button
+            id="btn-toggle-form"
+            type="button"
+            onclick="toggleAddForm()"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold px-3 py-1.5 text-xs transition-colors shadow-sm"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Nova tarefa
+          </button>
+
+          <button
+            id="btn-export-json"
+            type="button"
+            onclick="exportJSON()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-surface-850 hover:bg-surface-800 text-slate-200 font-medium px-3 py-1.5 text-xs transition-colors"
+            title="Exportar cronograma em JSON"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            Exportar JSON
+          </button>
+
+          <button
+            id="btn-reset-modal"
+            type="button"
+            onclick="openResetModal()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-surface-850 hover:border-rose-500/40 hover:text-rose-300 text-slate-300 font-medium px-3 py-1.5 text-xs transition-colors"
+            title="Restaurar dados padrão"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            Resetar padrão
+          </button>
+        </div>
+      </div>
+
+      <!-- QUICK ADD FORM (Collapsible) -->
+      <div id="add-task-panel" class="hidden pt-3.5 border-t border-slate-800/80">
+        <form id="add-task-form" onsubmit="handleAddTask(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-2 lg:col-span-3">
+            <label for="input-title" class="block text-xs font-medium text-slate-400 mb-1">Descrição da tarefa</label>
+            <input
+              id="input-title"
+              type="text"
+              required
+              placeholder="Ex.: Testar exaustão da clausura do laser"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            />
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="input-category" class="block text-xs font-medium text-slate-400 mb-1">Categoria</label>
+            <select
+              id="input-category"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            >
+              <option value="p1">Prioridade 1 - Laser &amp; Receita Rápida</option>
+              <option value="p2">Prioridade 2 - Homelab &amp; Bancada</option>
+              <option value="p3">Prioridade 3 - Impressões &amp; Flexíveis</option>
+              <option value="p4">Prioridade 4 - Planejamento e Estudos</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-2">
+            <label for="input-type" class="block text-xs font-medium text-slate-400 mb-1">Tipo</label>
+            <select
+              id="input-type"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            >
+              <option value="exec">Execução</option>
+              <option value="waiting">Espera</option>
+              <option value="flexible">Flexível</option>
+            </select>
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-3 grid grid-cols-2 gap-2">
+            <div>
+              <label for="input-start" class="block text-xs font-medium text-slate-400 mb-1">Início</label>
+              <input
+                id="input-start"
+                type="date"
+                required
+                value="2026-12-28"
+                min="2026-12-26"
+                max="2027-02-14"
+                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+            <div>
+              <label for="input-end" class="block text-xs font-medium text-slate-400 mb-1">Fim</label>
+              <input
+                id="input-end"
+                type="date"
+                required
+                value="2027-01-05"
+                min="2026-12-26"
+                max="2027-02-14"
+                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+
+          <div class="sm:col-span-2 lg:col-span-2 flex items-center gap-2">
+            <button
+              id="btn-submit-task"
+              type="submit"
+              class="flex-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-2 text-xs transition-colors"
+            >
+              Adicionar
+            </button>
+            <button
+              type="button"
+              onclick="toggleAddForm(false)"
+              class="rounded-lg border border-slate-700 bg-surface-850 hover:bg-surface-800 text-slate-300 px-3 py-2 text-xs font-medium transition-colors"
+            >
+              Fechar
+            </button>
+          </div>
+        </form>
+        <p id="form-error" class="hidden mt-2 text-xs text-rose-400 font-medium"></p>
+      </div>
+
+      <!-- LEGEND -->
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2.5 border-t border-slate-800/70 text-xs text-slate-400">
+        <span class="font-medium text-slate-300">Legenda:</span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bg-amber-500/85 inline-block"></span>
+          Execução
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bar-waiting inline-block"></span>
+          Espera
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bar-flexible inline-block"></span>
+          Flexível
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bar-done inline-block"></span>
+          Concluída
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bg-rose-500/25 border border-rose-400/60 inline-block"></span>
+          Entrega prevista
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-3 w-0.5 bg-rose-500 inline-block"></span>
+          Hoje (26/12)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-3 w-0.5 bg-emerald-400 inline-block"></span>
+          Início (Seg 28/12)
+        </span>
+      </div>
+    </section>
+
+    <!-- GANTT + CHECKLIST BOARD -->
+    <main class="rounded-xl border border-slate-800/90 bg-surface-900/95 shadow-lg shadow-black/30 overflow-hidden">
+      <div id="gantt-scroll-container" class="overflow-x-auto relative">
+        <div id="gantt-root" class="min-w-full">
+          <!-- Rendered dynamically -->
+        </div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-slate-800/80 bg-surface-950/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <span>Clique na tarefa, no checkbox ou na barra do Gantt para marcar como concluída. Clique nos marcadores de entrega para marcar como recebida.</span>
+        <span class="tabular-nums">Chave localStorage: <code class="text-slate-400">mw_maker_lab_gantt_v2</code></span>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- FLOATING TOOLTIP -->
+  <div
+    id="gantt-tooltip"
+    role="tooltip"
+    class="fixed z-50 max-w-xs rounded-lg border border-slate-700/90 bg-surface-950/95 px-3 py-2.5 text-xs shadow-xl shadow-black/60 backdrop-blur-sm opacity-0 hidden"
+  ></div>
+
+  <!-- RESET CONFIRMATION MODAL (No confirm()) -->
+  <div
+    id="reset-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="reset-modal-title"
+  >
+    <div class="w-full max-w-md rounded-xl border border-slate-700/90 bg-surface-900 p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+          </svg>
+        </div>
+        <div>
+          <h2 id="reset-modal-title" class="text-base font-semibold text-slate-100">Restaurar cronograma padrão?</h2>
+          <p class="mt-1 text-xs leading-relaxed text-slate-400">
+            Todas as marcações de conclusão, entregas recebidas e tarefas adicionadas manualmente serão substituídas pelos dados iniciais do MW Maker Lab.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          id="btn-cancel-reset"
+          type="button"
+          onclick="closeResetModal()"
+          class="rounded-lg border border-slate-700 bg-surface-850 hover:bg-surface-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors"
+        >
+          Cancelar
+        </button>
+        <button
+          id="btn-confirm-reset"
+          type="button"
+          onclick="confirmReset()"
+          class="rounded-lg bg-rose-600 hover:bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white transition-colors"
+        >
+          Sim, resetar padrão
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] sm:w-auto pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & CONFIGURATION
+    // =========================================================================
+    const STORAGE_KEY = 'mw_maker_lab_gantt_v2';
+    const DAY_MS = 86400000;
+
+    const WINDOW_START = '2026-12-26';
+    const WINDOW_END = '2027-02-14';
+    const TODAY_ISO = '2026-12-26';
+    const EXEC_START_ISO = '2026-12-28';
+
+    const CATEGORIES = [
+      {
+        id: 'p1',
+        name: 'Prioridade 1 - Laser & Receita Rápida',
+        shortName: 'P1 · Laser & Receita',
+        dotClass: 'bg-amber-400',
+        barBg: 'bg-amber-500/85 hover:bg-amber-400/95 border border-amber-400/60',
+        badgeClass: 'text-amber-300 bg-amber-500/10 border-amber-500/25',
+        headerAccent: 'text-amber-300',
+      },
+      {
+        id: 'p2',
+        name: 'Prioridade 2 - Homelab & Bancada',
+        shortName: 'P2 · Homelab & Bancada',
+        dotClass: 'bg-sky-400',
+        barBg: 'bg-sky-500/85 hover:bg-sky-400/95 border border-sky-400/60',
+        badgeClass: 'text-sky-300 bg-sky-500/10 border-sky-500/25',
+        headerAccent: 'text-sky-300',
+      },
+      {
+        id: 'p3',
+        name: 'Prioridade 3 - Impressões & Flexíveis',
+        shortName: 'P3 · Impressões & Flexíveis',
+        dotClass: 'bg-emerald-400',
+        barBg: 'bg-emerald-500/85 hover:bg-emerald-400/95 border border-emerald-400/60',
+        badgeClass: 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25',
+        headerAccent: 'text-emerald-300',
+      },
+      {
+        id: 'p4',
+        name: 'Prioridade 4 - Planejamento e Estudos',
+        shortName: 'P4 · Planejamento',
+        dotClass: 'bg-teal-400',
+        barBg: 'bg-teal-500/85 hover:bg-teal-400/95 border border-teal-400/60',
+        badgeClass: 'text-teal-300 bg-teal-500/10 border-teal-500/25',
+        headerAccent: 'text-teal-300',
+      },
+    ];
+
+    const CATEGORY_MAP = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+
+    const TYPE_LABELS = {
+      exec: 'Execução',
+      waiting: 'Espera',
+      flexible: 'Flexível',
+    };
+
+    const TYPE_BADGE_CLASSES = {
+      exec: 'bg-slate-800 text-slate-300 border-slate-700',
+      waiting: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+      flexible: 'bg-slate-700/60 text-slate-300 border-slate-600/80',
+    };
+
+    const DEFAULT_DELIVERIES = [
+      { id: 'del-makita', label: 'Disco Makita 60 dentes', start: '2026-12-29', end: '2026-12-30', received: false },
+      { id: 'del-enel19', label: 'Bateria EN-EL19', start: '2026-12-29', end: '2027-01-02', received: false },
+      { id: 'del-tecido', label: 'Tecido acústico bege', start: '2026-12-30', end: '2027-01-03', received: false },
+      { id: 'del-dca', label: 'Serra circular DCA 1500W', start: '2027-01-02', end: '2027-01-03', received: false },
+    ];
+
+    const DEFAULT_TASKS = [
+      // Prioridade 1 - Laser & Receita Rápida
+      {
+        id: 't1',
+        category: 'p1',
+        title: 'Orçamento dos 300 bonequinhos Toy Story (Tia Maria Helena) — fazer no MWSeller ao chegar em casa na segunda (28/12)',
+        start: '2026-12-28',
+        end: '2026-12-29',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't2',
+        category: 'p1',
+        title: 'Arranjar lugar provisório para a TwoTrees TTS-10',
+        start: '2026-12-28',
+        end: '2026-12-31',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't3',
+        category: 'p1',
+        title: 'Instalar módulo laser IR 1064 nm e testes vendáveis',
+        start: '2026-12-29',
+        end: '2027-01-11',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't4',
+        category: 'p1',
+        title: 'Cotar/planejar clausura (perfil 2020) e pés para o laser',
+        start: '2027-01-04',
+        end: '2027-01-15',
+        type: 'exec',
+        done: false,
+      },
+      // Prioridade 2 - Homelab & Bancada
+      {
+        id: 't5',
+        category: 'p2',
+        title: 'Case open frame para o servidor Mercúrio',
+        start: '2026-12-29',
+        end: '2027-01-06',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't6',
+        category: 'p2',
+        title: 'Conversão da gaveta do servidor em nicho + frente em PETG/tecido acústico',
+        start: '2026-12-30',
+        end: '2027-01-13',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't7',
+        category: 'p2',
+        title: 'Finalizar plano de corte e cotar MDF Greige',
+        start: '2026-12-29',
+        end: '2027-01-15',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't8',
+        category: 'p2',
+        title: 'Montar fonte ATX de bancada',
+        start: '2027-01-15',
+        end: '2027-01-23',
+        type: 'exec',
+        done: false,
+      },
+      // Prioridade 3 - Impressões & Flexíveis
+      {
+        id: 't9',
+        category: 'p3',
+        title: 'Imprimir jesuítas sentados em PETG marrom para Lilian',
+        start: '2026-12-28',
+        end: '2027-01-02',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't10',
+        category: 'p3',
+        title: 'Receber e avaliar orçamento do notebook',
+        start: '2026-12-28',
+        end: '2027-01-08',
+        type: 'waiting',
+        done: false,
+      },
+      {
+        id: 't11',
+        category: 'p3',
+        title: 'Regular farol do Citroën C4 Cactus',
+        start: '2027-01-08',
+        end: '2027-02-14',
+        type: 'flexible',
+        done: false,
+      },
+      {
+        id: 't12',
+        category: 'p3',
+        title: 'Substituir SD card da dashcam da Tiger 900 GT Pro',
+        start: '2027-01-08',
+        end: '2027-02-14',
+        type: 'flexible',
+        done: false,
+      },
+      // Prioridade 4 - Planejamento e Estudos
+      {
+        id: 't13',
+        category: 'p4',
+        title: 'Decidir armazenamento de filamentos (drybox, saco a vácuo ou nada)',
+        start: '2027-01-22',
+        end: '2027-02-14',
+        type: 'exec',
+        done: false,
+      },
+      {
+        id: 't14',
+        category: 'p4',
+        title: 'Business case: clausura Kobra X vs. impressora fechada',
+        start: '2027-01-26',
+        end: '2027-02-14',
+        type: 'exec',
+        done: false,
+      },
+    ];
+
+    // =========================================================================
+    // DATE HELPERS (UTC-safe to prevent timezone shift)
+    // =========================================================================
+    function parseISO(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return Date.UTC(y, m - 1, d);
+    }
+
+    function toISO(ms) {
+      const dt = new Date(ms);
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(dt.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function diffDays(startMs, endMs) {
+      return Math.round((endMs - startMs) / DAY_MS);
+    }
+
+    function formatBR(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function formatBRShort(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const WEEKDAY_SHORT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+    const WINDOW_START_MS = parseISO(WINDOW_START);
+    const WINDOW_END_MS = parseISO(WINDOW_END);
+    const TOTAL_DAYS = diffDays(WINDOW_START_MS, WINDOW_END_MS) + 1; // 51 days
+
+    const ALL_DAYS = Array.from({ length: TOTAL_DAYS }, (_, idx) => {
+      const ms = WINDOW_START_MS + idx * DAY_MS;
+      const dt = new Date(ms);
+      const dow = dt.getUTCDay();
+      const iso = toISO(ms);
+      return {
+        idx,
+        ms,
+        iso,
+        day: dt.getUTCDate(),
+        month: dt.getUTCMonth(),
+        year: dt.getUTCFullYear(),
+        dow,
+        isWeekend: dow === 0 || dow === 6,
+        isToday: iso === TODAY_ISO,
+        isExecStart: iso === EXEC_START_ISO,
+      };
+    });
+
+    // Build month groups for Daily header
+    const MONTH_GROUPS = [];
+    for (const d of ALL_DAYS) {
+      const key = `${d.year}-${d.month}`;
+      const last = MONTH_GROUPS[MONTH_GROUPS.length - 1];
+      if (last && last.key === key) {
+        last.count += 1;
+      } else {
+        MONTH_GROUPS.push({
+          key,
+          label: `${MONTH_NAMES[d.month]} ${d.year}`,
+          count: 1,
+        });
+      }
+    }
+
+    // Build week groups for Weekly view (starting Sat 26/12-Sun 27/12, then Mon-Sun blocks)
+    const WEEK_GROUPS = [];
+    for (const d of ALL_DAYS) {
+      const last = WEEK_GROUPS[WEEK_GROUPS.length - 1];
+      if (!last || d.dow === 1) {
+        WEEK_GROUPS.push({
+          startIdx: d.idx,
+          startIso: d.iso,
+          endIso: d.iso,
+          count: 1,
+          weekNum: WEEK_GROUPS.length,
+        });
+      } else {
+        last.endIso = d.iso;
+        last.count += 1;
+      }
+    }
+
+    const TODAY_IDX = diffDays(WINDOW_START_MS, parseISO(TODAY_ISO));
+    const EXEC_START_IDX = diffDays(WINDOW_START_MS, parseISO(EXEC_START_ISO));
+
+    // =========================================================================
+    // STATE MANAGEMENT & PERSISTENCE
+    // =========================================================================
+    function cloneDefaults() {
+      return {
+        version: 2,
+        tasks: DEFAULT_TASKS.map((t) => ({ ...t })),
+        deliveries: DEFAULT_DELIVERIES.map((d) => ({ ...d })),
+        viewMode: 'daily',
+        categoryFilter: 'all',
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneDefaults();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.tasks)) return cloneDefaults();
+        const defaults = cloneDefaults();
+        return {
+          version: 2,
+          tasks: parsed.tasks.map((t) => ({
+            id: String(t.id || 't-' + Math.random().toString(36).slice(2, 8)),
+            category: CATEGORY_MAP[t.category] ? t.category : 'p1',
+            title: String(t.title || 'Sem título'),
+            start: /^\d{4}-\d{2}-\d{2}$/.test(t.start) ? t.start : EXEC_START_ISO,
+            end: /^\d{4}-\d{2}-\d{2}$/.test(t.end) ? t.end : EXEC_START_ISO,
+            type: TYPE_LABELS[t.type] ? t.type : 'exec',
+            done: Boolean(t.done),
+            custom: Boolean(t.custom),
+          })),
+          deliveries: Array.isArray(parsed.deliveries) && parsed.deliveries.length > 0
+            ? parsed.deliveries.map((d) => ({ ...d, received: Boolean(d.received) }))
+            : defaults.deliveries,
+          viewMode: parsed.viewMode === 'weekly' ? 'weekly' : 'daily',
+          categoryFilter: parsed.categoryFilter === 'all' || CATEGORY_MAP[parsed.categoryFilter]
+            ? parsed.categoryFilter
+            : 'all',
+        };
+      } catch {
+        return cloneDefaults();
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        showToast('Não foi possível salvar no armazenamento local.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // GEOMETRY HELPERS
+    // =========================================================================
+    function computeSpanPercent(startIso, endIso) {
+      const sMs = parseISO(startIso);
+      const eMs = parseISO(endIso);
+      const rawStartIdx = diffDays(WINDOW_START_MS, sMs);
+      const rawEndIdx = diffDays(WINDOW_START_MS, eMs);
+
+      const clampedStart = Math.max(0, Math.min(TOTAL_DAYS - 1, rawStartIdx));
+      const clampedEnd = Math.max(clampedStart, Math.min(TOTAL_DAYS - 1, rawEndIdx));
+      const spanDays = clampedEnd - clampedStart + 1;
+
+      return {
+        leftPct: (clampedStart / TOTAL_DAYS) * 100,
+        widthPct: (spanDays / TOTAL_DAYS) * 100,
+        durationDays: Math.max(1, rawEndIdx - rawStartIdx + 1),
+        clampedLeft: rawStartIdx < 0,
+        clampedRight: rawEndIdx >= TOTAL_DAYS,
+      };
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderAll() {
+      renderStats();
+      renderFilters();
+      renderViewToggle();
+      renderGantt();
+    }
+
+    function renderStats() {
+      const total = state.tasks.length;
+      const done = state.tasks.filter((t) => t.done).length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      const delDone = state.deliveries.filter((d) => d.received).length;
+      const visibleCount = getFilteredTasks().length;
+
+      document.getElementById('stat-progress-text').textContent = `${done}/${total} (${pct}%)`;
+      document.getElementById('stat-deliveries-text').textContent = `${delDone}/${state.deliveries.length}`;
+      document.getElementById('stat-visible-text').textContent = `${visibleCount} ${visibleCount === 1 ? 'tarefa' : 'tarefas'}`;
+      document.getElementById('stat-progress-bar').style.width = `${pct}%`;
+    }
+
+    function renderFilters() {
+      const container = document.getElementById('category-filters');
+      const allCount = state.tasks.length;
+      const buttons = [
+        {
+          id: 'all',
+          label: 'Todas',
+          count: allCount,
+          dotClass: 'bg-slate-400',
+        },
+        ...CATEGORIES.map((c) => ({
+          id: c.id,
+          label: c.shortName,
+          count: state.tasks.filter((t) => t.category === c.id).length,
+          dotClass: c.dotClass,
+        })),
+      ];
+
+      container.innerHTML = buttons
+        .map((btn) => {
+          const active = state.categoryFilter === btn.id;
+          const cls = active
+            ? 'bg-slate-100 text-slate-950 border-slate-100 font-semibold'
+            : 'bg-surface-950/80 text-slate-300 border-slate-800 hover:border-slate-600 hover:text-slate-100 font-medium';
+          const countCls = active ? 'bg-slate-900/15 text-slate-900' : 'bg-surface-800 text-slate-400';
+          return `
+            <button
+              type="button"
+              data-filter="${btn.id}"
+              onclick="setCategoryFilter('${btn.id}')"
+              class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${cls}"
+            >
+              <span class="h-2 w-2 rounded-full ${btn.dotClass} shrink-0"></span>
+              <span>${escapeHTML(btn.label)}</span>
+              <span class="rounded px-1.5 py-0.5 text-[10px] tabular-nums ${countCls}">${btn.count}</span>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function renderViewToggle() {
+      const dailyBtn = document.getElementById('btn-view-daily');
+      const weeklyBtn = document.getElementById('btn-view-weekly');
+      const activeCls = 'bg-slate-200 text-slate-950 font-semibold shadow-sm';
+      const idleCls = 'text-slate-400 hover:text-slate-200';
+
+      dailyBtn.className = `rounded-md px-3 py-1.5 text-xs transition-colors ${state.viewMode === 'daily' ? activeCls : idleCls}`;
+      weeklyBtn.className = `rounded-md px-3 py-1.5 text-xs transition-colors ${state.viewMode === 'weekly' ? activeCls : idleCls}`;
+    }
+
+    function getFilteredTasks() {
+      if (state.categoryFilter === 'all') return state.tasks;
+      return state.tasks.filter((t) => t.category === state.categoryFilter);
+    }
+
+    function buildTimelineBackgroundHTML() {
+      const todayLeftPct = ((TODAY_IDX + 0.5) / TOTAL_DAYS) * 100;
+      const execLeftPct = (EXEC_START_IDX / TOTAL_DAYS) * 100;
+      const dayWidthPct = (1 / TOTAL_DAYS) * 100;
+
+      // Subtle column stripes
+      let colsHTML = '';
+      if (state.viewMode === 'daily') {
+        colsHTML = ALL_DAYS.map((d) => {
+          const left = (d.idx / TOTAL_DAYS) * 100;
+          let bg = '';
+          if (d.isExecStart) bg = 'bg-emerald-500/[0.07]';
+          else if (d.isToday) bg = 'bg-rose-500/[0.07]';
+          else if (d.isWeekend) bg = 'bg-slate-950/45';
+          return `<div class="absolute top-0 bottom-0 border-r border-slate-800/45 ${bg}" style="left:${left}%;width:${dayWidthPct}%"></div>`;
+        }).join('');
+      } else {
+        // Weekly vertical dividers + subtle exec start column tint
+        colsHTML = WEEK_GROUPS.map((w) => {
+          const left = (w.startIdx / TOTAL_DAYS) * 100;
+          const width = (w.count / TOTAL_DAYS) * 100;
+          return `<div class="absolute top-0 bottom-0 border-r border-slate-800/60" style="left:${left}%;width:${width}%"></div>`;
+        }).join('');
+        colsHTML += `<div class="absolute top-0 bottom-0 bg-emerald-500/[0.08]" style="left:${execLeftPct}%;width:${dayWidthPct}%"></div>`;
+      }
+
+      return `
+        <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          ${colsHTML}
+          <div class="absolute top-0 bottom-0 w-[2px] bg-rose-500/80 z-10" style="left:${todayLeftPct}%"></div>
+          <div class="absolute top-0 bottom-0 w-[2px] bg-emerald-400/75 z-10" style="left:${execLeftPct}%"></div>
+        </div>
+      `;
+    }
+
+    function renderGantt() {
+      const root = document.getElementById('gantt-root');
+      const isDaily = state.viewMode === 'daily';
+
+      // Dimensions: left sticky checklist column + continuous timeline column
+      const timelineMinWidthPx = isDaily ? TOTAL_DAYS * 36 : 980;
+      const leftColClasses = 'w-[250px] sm:w-[320px] lg:w-[390px] shrink-0 sticky-col border-r border-slate-800/90';
+
+      const todayLeftPct = ((TODAY_IDX + 0.5) / TOTAL_DAYS) * 100;
+      const execLeftPct = (EXEC_START_IDX / TOTAL_DAYS) * 100;
+      const bgGridHTML = buildTimelineBackgroundHTML();
+
+      // 1. TIMELINE SCALE HEADER
+      let scaleHeaderHTML = '';
+      if (isDaily) {
+        const monthsHTML = MONTH_GROUPS.map((m) => {
+          const w = (m.count / TOTAL_DAYS) * 100;
+          return `<div class="border-r border-slate-800/80 px-2 py-1.5 text-[11px] font-semibold text-slate-300 uppercase tracking-wider truncate" style="width:${w}%">${m.label}</div>`;
+        }).join('');
+
+        const daysHTML = ALL_DAYS.map((d) => {
+          const w = (1 / TOTAL_DAYS) * 100;
+          let cls = 'text-slate-400';
+          let bgCls = '';
+          let subLabel = WEEKDAY_SHORT[d.dow];
+          let subCls = 'text-slate-500';
+          if (d.isToday) {
+            cls = 'text-rose-200 font-bold';
+            bgCls = 'bg-rose-500/20';
+            subLabel = 'HOJE';
+            subCls = 'text-rose-300 font-bold tracking-tighter';
+          } else if (d.isExecStart) {
+            cls = 'text-emerald-200 font-bold';
+            bgCls = 'bg-emerald-500/20';
+            subLabel = 'INÍCIO';
+            subCls = 'text-emerald-300 font-bold tracking-tighter';
+          } else if (d.isWeekend) {
+            cls = 'text-slate-500';
+            bgCls = 'bg-slate-950/50';
+          }
+          return `
+            <div class="border-r border-slate-800/50 flex flex-col items-center justify-center py-1 ${bgCls}" style="width:${w}%" title="${formatBR(d.iso)}${d.isToday ? ' · Hoje' : d.isExecStart ? ' · Início efetivo' : ''}">
+              <span class="text-[8px] leading-none ${subCls}">${subLabel}</span>
+              <span class="text-[11px] leading-tight mt-0.5 tabular-nums ${cls}">${String(d.day).padStart(2, '0')}</span>
+            </div>
+          `;
+        }).join('');
+
+        scaleHeaderHTML = `
+          <div class="flex border-b border-slate-800/80">${monthsHTML}</div>
+          <div class="flex">${daysHTML}</div>
+        `;
+      } else {
+        const weeksHTML = WEEK_GROUPS.map((w, idx) => {
+          const width = (w.count / TOTAL_DAYS) * 100;
+          if (idx === 0) {
+            return `
+              <div class="border-r border-slate-800/70 px-0.5 py-2 flex flex-col items-center justify-center overflow-hidden bg-rose-500/[0.06]" style="width:${width}%" title="Fim de semana pré-execução: 26/12/2026 a 27/12/2026">
+                <span class="text-[10px] font-semibold text-rose-200 leading-tight">Pré</span>
+                <span class="text-[9px] text-slate-400 tabular-nums leading-tight">26–27</span>
+              </div>
+            `;
+          }
+          return `
+            <div class="border-r border-slate-800/70 px-2 py-2 flex flex-col justify-center overflow-hidden" style="width:${width}%" title="Semana ${idx}: ${formatBR(w.startIso)} a ${formatBR(w.endIso)}">
+              <span class="text-[11px] font-semibold text-slate-200 whitespace-nowrap">Semana ${idx}</span>
+              <span class="text-[10px] text-slate-400 tabular-nums whitespace-nowrap">${formatBRShort(w.startIso)} – ${formatBRShort(w.endIso)}</span>
+            </div>
+          `;
+        }).join('');
+
+        scaleHeaderHTML = `
+          <div class="flex flex-wrap border-b border-slate-800/70 px-2 py-1.5 text-[10px] font-medium text-slate-400 justify-between gap-2">
+            <span>Dezembro 2026 — Fevereiro 2027 · Escala Semanal</span>
+            <span class="flex items-center gap-3">
+              <span class="text-rose-300">Linha vermelha: Hoje (26/12)</span>
+              <span class="text-emerald-300">Linha verde: Início (Seg 28/12)</span>
+            </span>
+          </div>
+          <div class="flex">${weeksHTML}</div>
+        `;
+      }
+
+      // 2. DELIVERIES TOP BAND
+      const deliveryRowsHTML = state.deliveries.map((del) => {
+        const span = computeSpanPercent(del.start, del.end);
+        const rangeBarCls = del.received
+          ? 'bg-emerald-500/35 border-emerald-400/70'
+          : 'bg-rose-500/45 group-hover/del:bg-rose-500/65 border-rose-400/80';
+        const labelCls = del.received
+          ? 'text-emerald-300/85 line-through'
+          : 'text-rose-100 group-hover/del:text-white';
+        const statusIcon = del.received
+          ? `<svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
+          : `<svg class="w-3 h-3 text-rose-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>`;
+
+        return `
+          <div class="relative h-7 flex items-center">
+            <button
+              type="button"
+              onclick="toggleDelivery('${del.id}')"
+              onmouseenter="showDeliveryTooltip(event, '${del.id}')"
+              onmousemove="moveTooltip(event)"
+              onmouseleave="hideTooltip()"
+              class="group/del absolute inset-y-0 flex items-center cursor-pointer z-20 text-left focus:outline-none"
+              style="left:${span.leftPct}%; right: 0;"
+              aria-label="Entrega: ${escapeHTML(del.label)} (${formatBR(del.start)} a ${formatBR(del.end)})"
+            >
+              <span
+                class="h-4 rounded border shrink-0 transition-colors ${rangeBarCls}"
+                style="width: calc(${(span.widthPct / (100 - span.leftPct)) * 100}%); min-width: 10px;"
+              ></span>
+              <span class="ml-2 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap bg-surface-900/85 border border-slate-800/80 transition-colors ${labelCls}">
+                ${statusIcon}
+                <span>${escapeHTML(del.label)}</span>
+                <span class="text-[10px] text-slate-400 tabular-nums">${formatBRShort(del.start)}–${formatBRShort(del.end)}</span>
+              </span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const deliveriesBandHTML = `
+        <div class="flex border-b border-slate-800 bg-surface-950/55">
+          <div class="${leftColClasses} bg-surface-900 px-3 sm:px-4 py-2.5 flex flex-col justify-center">
+            <div class="flex items-center gap-2">
+              <span class="flex h-5 w-5 items-center justify-center rounded bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+                </svg>
+              </span>
+              <span class="text-xs font-semibold text-rose-200 tracking-tight">Entregas Previstas</span>
+            </div>
+            <p class="mt-1 text-[11px] text-slate-400 leading-snug">
+              Clique na barra para marcar como recebida
+            </p>
+          </div>
+          <div class="relative flex-1 py-1.5" style="min-width:${timelineMinWidthPx}px">
+            ${bgGridHTML}
+            <div class="relative z-10 space-y-0.5">
+              ${deliveryRowsHTML}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 3. GROUPED TASK ROWS
+      const filteredTasks = getFilteredTasks();
+      const activeCategories = state.categoryFilter === 'all'
+        ? CATEGORIES
+        : CATEGORIES.filter((c) => c.id === state.categoryFilter);
+
+      let bodyHTML = '';
+
+      for (const cat of activeCategories) {
+        const catTasks = filteredTasks.filter((t) => t.category === cat.id);
+        const catDone = catTasks.filter((t) => t.done).length;
+
+        // Category Group Header
+        bodyHTML += `
+          <div class="flex border-b border-slate-800/90 bg-surface-850/90">
+            <div class="${leftColClasses} bg-surface-850 px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="h-2.5 w-2.5 rounded-full ${cat.dotClass} shrink-0"></span>
+                <span class="text-xs font-semibold truncate ${cat.headerAccent}">${escapeHTML(cat.name)}</span>
+              </div>
+              <span class="text-[11px] font-medium text-slate-400 tabular-nums shrink-0">${catDone}/${catTasks.length}</span>
+            </div>
+            <div class="relative flex-1" style="min-width:${timelineMinWidthPx}px">
+              ${bgGridHTML}
+            </div>
+          </div>
+        `;
+
+        if (catTasks.length === 0) {
+          bodyHTML += `
+            <div class="flex border-b border-slate-800/60">
+              <div class="${leftColClasses} bg-surface-900 px-4 py-3 text-xs text-slate-500 italic">
+                Nenhuma tarefa nesta categoria.
+              </div>
+              <div class="relative flex-1" style="min-width:${timelineMinWidthPx}px">${bgGridHTML}</div>
+            </div>
+          `;
+          continue;
+        }
+
+        for (const task of catTasks) {
+          const span = computeSpanPercent(task.start, task.end);
+          let barVisualCls = cat.barBg;
+          if (task.done) {
+            barVisualCls = 'bar-done text-emerald-200';
+          } else if (task.type === 'waiting') {
+            barVisualCls = 'bar-waiting text-amber-100';
+          } else if (task.type === 'flexible') {
+            barVisualCls = 'bar-flexible text-slate-200';
+          } else {
+            barVisualCls = `${cat.barBg} text-slate-950 font-semibold`;
+          }
+
+          const checkIcon = task.done
+            ? `<svg class="w-3 h-3 text-slate-950" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
+            : '';
+
+          const checkboxCls = task.done
+            ? 'bg-emerald-400 border-emerald-400'
+            : 'bg-surface-950 border-slate-600 group-hover:border-slate-400';
+
+          const deleteBtnHTML = task.custom
+            ? `<button
+                 type="button"
+                 onclick="deleteTask(event, '${task.id}')"
+                 title="Remover tarefa personalizada"
+                 class="opacity-70 hover:opacity-100 text-slate-500 hover:text-rose-400 p-1 rounded transition-colors shrink-0"
+                 aria-label="Remover tarefa"
+               >
+                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+               </button>`
+            : '';
+
+          bodyHTML += `
+            <div class="group flex border-b border-slate-800/60 hover:bg-surface-850/45 transition-colors">
+              <!-- Checklist Cell -->
+              <div
+                class="${leftColClasses} bg-surface-900 group-hover:bg-surface-850 px-3 sm:px-4 py-2.5 flex items-start gap-2.5 cursor-pointer select-none transition-colors"
+                onclick="toggleTask('${task.id}')"
+              >
+                <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${checkboxCls}" role="checkbox" aria-checked="${task.done}">
+                  ${checkIcon}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs leading-snug ${task.done ? 'line-through text-slate-500' : 'text-slate-200'}">
+                    ${escapeHTML(task.title)}
+                  </p>
+                  <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                    <span class="text-[10px] text-slate-500 tabular-nums">${formatBRShort(task.start)} → ${formatBRShort(task.end)}</span>
+                    <span class="inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-medium ${TYPE_BADGE_CLASSES[task.type]}">${TYPE_LABELS[task.type]}</span>
+                  </div>
+                </div>
+                ${deleteBtnHTML}
+              </div>
+
+              <!-- Gantt Timeline Cell -->
+              <div class="relative flex-1 flex items-center py-2" style="min-width:${timelineMinWidthPx}px">
+                ${bgGridHTML}
+                <button
+                  type="button"
+                  onclick="toggleTask('${task.id}')"
+                  onmouseenter="showTaskTooltip(event, '${task.id}')"
+                  onmousemove="moveTooltip(event)"
+                  onmouseleave="hideTooltip()"
+                  class="relative z-10 h-7 rounded-md px-2 flex items-center gap-1.5 text-[11px] transition-all cursor-pointer shadow-sm overflow-hidden ${barVisualCls}"
+                  style="margin-left:${span.leftPct}%; width:${span.widthPct}%; min-width: 14px;"
+                  aria-label="${escapeHTML(task.title)} (${formatBR(task.start)} a ${formatBR(task.end)})"
+                >
+                  ${task.done ? '<svg class="w-3.5 h-3.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>' : ''}
+                  <span class="truncate">${escapeHTML(task.title)}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      // Assemble full Gantt table
+      root.innerHTML = `
+        <!-- Sticky Top Header Row -->
+        <div class="flex border-b border-slate-700/90 bg-surface-900">
+          <div class="${leftColClasses} bg-surface-900 px-3 sm:px-4 py-2.5 flex flex-col justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Checklist &amp; Tarefas</span>
+            <span class="text-[11px] text-slate-500">Clique para concluir</span>
+          </div>
+          <div class="relative flex-1" style="min-width:${timelineMinWidthPx}px">
+            ${scaleHeaderHTML}
+            <!-- Marker Pills -->
+            <div class="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-rose-500/80 z-20" style="left:${todayLeftPct}%"></div>
+            <div class="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-emerald-400/80 z-20" style="left:${execLeftPct}%"></div>
+          </div>
+        </div>
+
+        ${deliveriesBandHTML}
+        ${bodyHTML}
+      `;
+    }
+
+    // =========================================================================
+    // INTERACTIONS
+    // =========================================================================
+    function toggleTask(id) {
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task) return;
+      task.done = !task.done;
+      saveState();
+      renderAll();
+      hideTooltip();
+      showToast(
+        task.done ? `Concluída: "${truncate(task.title, 48)}"` : `Reaberta: "${truncate(task.title, 48)}"`,
+        task.done ? 'success' : 'info'
+      );
+    }
+
+    function toggleDelivery(id) {
+      const del = state.deliveries.find((d) => d.id === id);
+      if (!del) return;
+      del.received = !del.received;
+      saveState();
+      renderAll();
+      hideTooltip();
+      showToast(
+        del.received ? `Entrega recebida: ${del.label}` : `Entrega pendente: ${del.label}`,
+        del.received ? 'success' : 'info'
+      );
+    }
+
+    function deleteTask(ev, id) {
+      ev.stopPropagation();
+      const idx = state.tasks.findIndex((t) => t.id === id);
+      if (idx === -1) return;
+      const [removed] = state.tasks.splice(idx, 1);
+      saveState();
+      renderAll();
+      showToast(`Tarefa removida: "${truncate(removed.title, 42)}"`, 'info');
+    }
+
+    function setCategoryFilter(catId) {
+      state.categoryFilter = catId;
+      saveState();
+      renderAll();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode === 'weekly' ? 'weekly' : 'daily';
+      saveState();
+      renderAll();
+    }
+
+    function toggleAddForm(forceOpen) {
+      const panel = document.getElementById('add-task-panel');
+      const isHidden = panel.classList.contains('hidden');
+      const open = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
+      panel.classList.toggle('hidden', !open);
+      document.getElementById('form-error').classList.add('hidden');
+      if (open) {
+        document.getElementById('input-title').focus();
+      }
+    }
+
+    function handleAddTask(ev) {
+      ev.preventDefault();
+      const titleEl = document.getElementById('input-title');
+      const catEl = document.getElementById('input-category');
+      const typeEl = document.getElementById('input-type');
+      const startEl = document.getElementById('input-start');
+      const endEl = document.getElementById('input-end');
+      const errEl = document.getElementById('form-error');
+
+      const title = titleEl.value.trim();
+      const category = catEl.value;
+      const type = typeEl.value;
+      const start = startEl.value;
+      const end = endEl.value;
+
+      if (!title) {
+        errEl.textContent = 'Informe uma descrição para a tarefa.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!start || !end || parseISO(end) < parseISO(start)) {
+        errEl.textContent = 'A data de fim deve ser igual ou posterior à data de início.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      state.tasks.push({
+        id: 'custom-' + Date.now().toString(36),
+        category,
+        title,
+        start,
+        end,
+        type,
+        done: false,
+        custom: true,
+      });
+
+      // If filtering another category, switch to All or the new task's category so user sees it
+      if (state.categoryFilter !== 'all' && state.categoryFilter !== category) {
+        state.categoryFilter = 'all';
+      }
+
+      saveState();
+      renderAll();
+      titleEl.value = '';
+      showToast(`Tarefa adicionada: "${truncate(title, 44)}"`, 'success');
+    }
+
+    function exportJSON() {
+      const payload = {
+        project: 'MW Maker Lab & Projetos',
+        exportedAt: new Date().toISOString(),
+        window: { start: WINDOW_START, end: WINDOW_END, today: TODAY_ISO, execStart: EXEC_START_ISO },
+        storageKey: STORAGE_KEY,
+        deliveries: state.deliveries,
+        tasks: state.tasks,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mw-maker-lab-gantt-${TODAY_ISO}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Cronograma exportado em JSON com sucesso.', 'success');
+    }
+
+    // =========================================================================
+    // INLINE MODAL (Reset confirmation — zero confirm()/alert())
+    // =========================================================================
+    function openResetModal() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('btn-cancel-reset').focus();
+    }
+
+    function closeResetModal() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmReset() {
+      state = cloneDefaults();
+      saveState();
+      renderAll();
+      closeResetModal();
+      showToast('Cronograma restaurado para os dados padrão.', 'info');
+    }
+
+    // Close modal on backdrop click or Escape key
+    document.getElementById('reset-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'reset-modal') closeResetModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeResetModal();
+        hideTooltip();
+      }
+    });
+
+    // =========================================================================
+    // TOOLTIP
+    // =========================================================================
+    const tooltipEl = document.getElementById('gantt-tooltip');
+
+    function showTaskTooltip(ev, id) {
+      const task = state.tasks.find((t) => t.id === id);
+      if (!task) return;
+      const cat = CATEGORY_MAP[task.category];
+      const days = diffDays(parseISO(task.start), parseISO(task.end)) + 1;
+
+      tooltipEl.innerHTML = `
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="h-2 w-2 rounded-full ${cat.dotClass} shrink-0"></span>
+            <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">${escapeHTML(cat.name)}</span>
+          </div>
+          <p class="font-medium text-slate-100 leading-snug">${escapeHTML(task.title)}</p>
+          <div class="pt-1 border-t border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+            <span class="tabular-nums">${formatBR(task.start)} → ${formatBR(task.end)} (${days} ${days === 1 ? 'dia' : 'dias'})</span>
+            <span class="text-slate-300 font-medium">${TYPE_LABELS[task.type]}</span>
+            <span class="${task.done ? 'text-emerald-400 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : 'Pendente'}</span>
+          </div>
+          <p class="text-[10px] text-slate-500">Clique para alternar status</p>
+        </div>
+      `;
+      tooltipEl.classList.remove('hidden');
+      requestAnimationFrame(() => tooltipEl.classList.remove('opacity-0'));
+      moveTooltip(ev);
+    }
+
+    function showDeliveryTooltip(ev, id) {
+      const del = state.deliveries.find((d) => d.id === id);
+      if (!del) return;
+      const days = diffDays(parseISO(del.start), parseISO(del.end)) + 1;
+
+      tooltipEl.innerHTML = `
+        <div class="space-y-1">
+          <div class="text-[10px] font-semibold uppercase tracking-wide text-rose-300">Entrega prevista</div>
+          <p class="font-medium text-slate-100">${escapeHTML(del.label)}</p>
+          <div class="text-[11px] text-slate-400 tabular-nums">
+            Janela: ${formatBR(del.start)} a ${formatBR(del.end)} (${days} ${days === 1 ? 'dia' : 'dias'})
+          </div>
+          <div class="text-[11px] ${del.received ? 'text-emerald-400 font-semibold' : 'text-rose-300'}">
+            Status: ${del.received ? 'Recebida' : 'Aguardando entrega'}
+          </div>
+          <p class="text-[10px] text-slate-500">Clique para marcar como recebida</p>
+        </div>
+      `;
+      tooltipEl.classList.remove('hidden');
+      requestAnimationFrame(() => tooltipEl.classList.remove('opacity-0'));
+      moveTooltip(ev);
+    }
+
+    function moveTooltip(ev) {
+      const pad = 14;
+      const rect = tooltipEl.getBoundingClientRect();
+      let x = ev.clientX + pad;
+      let y = ev.clientY + pad;
+
+      if (x + rect.width > window.innerWidth - 12) {
+        x = Math.max(12, ev.clientX - rect.width - pad);
+      }
+      if (y + rect.height > window.innerHeight - 12) {
+        y = Math.max(12, ev.clientY - rect.height - pad);
+      }
+
+      tooltipEl.style.left = `${x}px`;
+      tooltipEl.style.top = `${y}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.classList.add('opacity-0');
+      tooltipEl.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // TOAST NOTIFICATIONS (No alert())
+    // =========================================================================
+    function truncate(str, max) {
+      return str.length > max ? str.slice(0, max - 1) + '…' : str;
+    }
+
+    function showToast(message, variant = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colorCls = variant === 'success'
+        ? 'border-emerald-500/40 bg-surface-900/95 text-emerald-100'
+        : variant === 'error'
+          ? 'border-rose-500/40 bg-surface-900/95 text-rose-100'
+          : 'border-slate-700 bg-surface-900/95 text-slate-100';
+      const dotCls = variant === 'success'
+        ? 'bg-emerald-400'
+        : variant === 'error'
+          ? 'bg-rose-400'
+          : 'bg-sky-400';
+
+      el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs shadow-xl shadow-black/50 backdrop-blur-sm ${colorCls}`;
+      el.innerHTML = `
+        <span class="h-2 w-2 rounded-full ${dotCls} shrink-0"></span>
+        <span class="leading-snug">${escapeHTML(message)}</span>
+      `;
+      container.appendChild(el);
+
+      setTimeout(() => {
+        el.style.transition = 'opacity 180ms ease, transform 180ms ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 200);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    renderAll();
+  </script>
+</body>
+</html>
