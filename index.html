@@ -1554,9 +1554,9 @@
       renderViewToggle();
       renderGantt();
       renderBacklog();
-      const addPanel = document.getElementById('add-task-panel');
-      if (addPanel && !addPanel.classList.contains('hidden')) {
-        renderPredecessorPicker('add');
+      renderPredecessorPicker('add');
+      if (editingTaskId) {
+        renderPredecessorPicker('edit');
       }
     }
 
@@ -2359,68 +2359,79 @@
     }
 
     function renderPredecessorPicker(mode) {
-      const cfg = getFormConfig(mode);
-      if (!cfg.pickerEl) return;
+      try {
+        const cfg = getFormConfig(mode);
+        if (!cfg.pickerEl) {
+          showToast('Seletor de predecessoras não encontrado no formulário.', 'error');
+          return;
+        }
 
-      const deliveriesHTML = state.deliveries.map((del) => {
-        const checked = cfg.set.has(del.id);
-        return `
-          <label class="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${checked ? 'border-sky-500/50 bg-sky-500/10 text-slate-100' : 'border-slate-800/90 bg-surface-900/75 text-slate-300 hover:border-slate-700'}">
-            <input
-              type="checkbox"
-              class="mt-0.5 rounded border-slate-600 bg-surface-950 text-sky-500 focus:ring-sky-500 cursor-pointer"
-              ${checked ? 'checked' : ''}
-              onchange="toggleFormPredecessor('${mode}', '${del.id}', this)"
-            />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate font-medium">${escapeHTML(del.label)}</span>
-              <span class="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
-                <span>Fim: ${formatBRShort(del.end)}</span>
-                <span class="${del.received ? 'text-emerald-400' : 'text-rose-300'}">${del.received ? '· Recebida' : '· Pendente'}</span>
-              </span>
-            </span>
-          </label>
+        const deliveriesHTML = state.deliveries.length > 0
+          ? state.deliveries.map((del) => {
+              const checked = cfg.set.has(del.id);
+              return `
+                <label class="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${checked ? 'border-sky-500/50 bg-sky-500/10 text-slate-100' : 'border-slate-800/90 bg-surface-900/75 text-slate-300 hover:border-slate-700'}">
+                  <input
+                    type="checkbox"
+                    class="mt-0.5 rounded border-slate-600 bg-surface-950 text-sky-500 focus:ring-sky-500 cursor-pointer"
+                    ${checked ? 'checked' : ''}
+                    onchange="toggleFormPredecessor('${mode}', '${escapeHTML(del.id)}', this)"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-medium">${escapeHTML(del.label)}</span>
+                    <span class="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
+                      <span>Fim: ${formatBRShort(del.end)}</span>
+                      <span class="${del.received ? 'text-emerald-400' : 'text-rose-300'}">${del.received ? '· Recebida' : '· Pendente'}</span>
+                    </span>
+                  </span>
+                </label>
+              `;
+            }).join('')
+          : `<div class="rounded-md border border-slate-800/80 bg-surface-900/50 px-2.5 py-2 text-[11px] text-slate-500">Nenhuma entrega cadastrada.</div>`;
+
+        const candidateTasks = state.tasks.filter((t) => t.id !== cfg.excludeTaskId);
+        const tasksHTML = candidateTasks.length > 0
+          ? candidateTasks.map((t) => {
+              const checked = cfg.set.has(t.id);
+              const cat = CATEGORY_MAP[t.category] || CATEGORIES[0];
+              return `
+                <label class="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${checked ? 'border-sky-500/50 bg-sky-500/10 text-slate-100' : 'border-slate-800/90 bg-surface-900/75 text-slate-300 hover:border-slate-700'}">
+                  <input
+                    type="checkbox"
+                    class="mt-0.5 rounded border-slate-600 bg-surface-950 text-sky-500 focus:ring-sky-500 cursor-pointer"
+                    ${checked ? 'checked' : ''}
+                    onchange="toggleFormPredecessor('${mode}', '${escapeHTML(t.id)}', this)"
+                  />
+                  <span class="min-w-0 flex-1">
+                    <span class="flex items-center gap-1.5">
+                      <span class="h-1.5 w-1.5 rounded-full ${cat.dotClass} shrink-0"></span>
+                      <span class="truncate font-medium">${escapeHTML(t.title)}</span>
+                    </span>
+                    <span class="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
+                      <span>Fim: ${formatBRShort(t.end)}</span>
+                      <span class="${t.done ? 'text-emerald-400' : 'text-amber-300'}">${t.done ? '· Concluída' : '· Pendente'}</span>
+                    </span>
+                  </span>
+                </label>
+              `;
+            }).join('')
+          : `<div class="rounded-md border border-slate-800/80 bg-surface-900/50 px-2.5 py-2 text-[11px] text-slate-500">Nenhuma outra tarefa disponível.</div>`;
+
+        cfg.pickerEl.innerHTML = `
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-rose-300">Entregas (${state.deliveries.length})</div>
+            <div class="space-y-1 max-h-40 overflow-y-auto pr-1">${deliveriesHTML}</div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Tarefas (${candidateTasks.length})</div>
+            <div class="space-y-1 max-h-40 overflow-y-auto pr-1">${tasksHTML}</div>
+          </div>
         `;
-      }).join('');
 
-      const candidateTasks = state.tasks.filter((t) => t.id !== cfg.excludeTaskId);
-      const tasksHTML = candidateTasks.map((t) => {
-        const checked = cfg.set.has(t.id);
-        const cat = CATEGORY_MAP[t.category];
-        return `
-          <label class="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${checked ? 'border-sky-500/50 bg-sky-500/10 text-slate-100' : 'border-slate-800/90 bg-surface-900/75 text-slate-300 hover:border-slate-700'}">
-            <input
-              type="checkbox"
-              class="mt-0.5 rounded border-slate-600 bg-surface-950 text-sky-500 focus:ring-sky-500 cursor-pointer"
-              ${checked ? 'checked' : ''}
-              onchange="toggleFormPredecessor('${mode}', '${t.id}', this)"
-            />
-            <span class="min-w-0 flex-1">
-              <span class="flex items-center gap-1.5">
-                <span class="h-1.5 w-1.5 rounded-full ${cat.dotClass} shrink-0"></span>
-                <span class="truncate font-medium">${escapeHTML(t.title)}</span>
-              </span>
-              <span class="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
-                <span>Fim: ${formatBRShort(t.end)}</span>
-                <span class="${t.done ? 'text-emerald-400' : 'text-amber-300'}">${t.done ? '· Concluída' : '· Pendente'}</span>
-              </span>
-            </span>
-          </label>
-        `;
-      }).join('');
-
-      cfg.pickerEl.innerHTML = `
-        <div class="space-y-1.5">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-rose-300">Entregas (${state.deliveries.length})</div>
-          <div class="space-y-1 max-h-40 overflow-y-auto pr-1">${deliveriesHTML}</div>
-        </div>
-        <div class="space-y-1.5">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Tarefas (${candidateTasks.length})</div>
-          <div class="space-y-1 max-h-40 overflow-y-auto pr-1">${tasksHTML}</div>
-        </div>
-      `;
-
-      syncFormDependencyDates(mode);
+        syncFormDependencyDates(mode);
+      } catch (err) {
+        showToast('Erro ao renderizar seletor de predecessoras: ' + (err && err.message ? err.message : 'erro inesperado'), 'error');
+      }
     }
 
     function toggleFormPredecessor(mode, predId, checkboxEl) {
@@ -2499,19 +2510,27 @@
     }
 
     function toggleAddForm(forceOpen) {
-      const panel = document.getElementById('add-task-panel');
-      const isHidden = panel.classList.contains('hidden');
-      const open = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
-      panel.classList.toggle('hidden', !open);
-      document.getElementById('form-error').classList.add('hidden');
-      if (open) {
-        const sVal = document.getElementById('input-start').value;
-        const eVal = document.getElementById('input-end').value;
-        if (sVal && eVal && parseISO(eVal) >= parseISO(sVal)) {
-          addFormDurationDays = diffDays(parseISO(sVal), parseISO(eVal)) + 1;
+      try {
+        const panel = document.getElementById('add-task-panel');
+        if (!panel) {
+          showToast('Formulário de nova tarefa não encontrado.', 'error');
+          return;
         }
-        renderPredecessorPicker('add');
-        document.getElementById('input-title').focus();
+        const isHidden = panel.classList.contains('hidden');
+        const open = typeof forceOpen === 'boolean' ? forceOpen : isHidden;
+        panel.classList.toggle('hidden', !open);
+        document.getElementById('form-error').classList.add('hidden');
+        if (open) {
+          const sVal = document.getElementById('input-start').value;
+          const eVal = document.getElementById('input-end').value;
+          if (sVal && eVal && parseISO(eVal) >= parseISO(sVal)) {
+            addFormDurationDays = diffDays(parseISO(sVal), parseISO(eVal)) + 1;
+          }
+          renderPredecessorPicker('add');
+          document.getElementById('input-title').focus();
+        }
+      } catch (err) {
+        showToast('Erro ao abrir formulário de nova tarefa: ' + (err && err.message ? err.message : 'erro inesperado'), 'error');
       }
     }
 
@@ -2527,13 +2546,19 @@
       const title = titleEl.value.trim();
       const category = catEl.value;
       const type = typeEl.value;
-      const predecessors = [...addFormPredecessors];
+      const newId = 'custom-' + Date.now().toString(36);
+      const predecessors = normalizePredecessors([...addFormPredecessors], newId);
       let start = startEl.value;
       let end = endEl.value;
 
       if (!title) {
         errEl.textContent = 'Informe uma descrição para a tarefa.';
         errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (wouldCreateCycle(newId, predecessors)) {
+        showToast('Referência circular bloqueada: não é possível criar um ciclo entre tarefas.', 'warning');
         return;
       }
 
@@ -2553,7 +2578,7 @@
 
       errEl.classList.add('hidden');
       state.tasks.push({
-        id: 'custom-' + Date.now().toString(36),
+        id: newId,
         category,
         title,
         start,
@@ -2632,7 +2657,7 @@
       const startEl = document.getElementById('edit-start');
       const endEl = document.getElementById('edit-end');
       const errEl = document.getElementById('edit-form-error');
-      const predecessors = [...editFormPredecessors];
+      const predecessors = normalizePredecessors([...editFormPredecessors], task.id);
 
       if (!title) {
         errEl.textContent = 'Informe uma descrição para a tarefa.';
