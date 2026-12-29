@@ -91,6 +91,35 @@
       border: 1px solid rgba(16, 185, 129, 0.55) !important;
     }
 
+    /* Subtle cue for task waiting on pending predecessors */
+    .bar-waiting-dep {
+      box-shadow: inset 0 0 0 1.5px rgba(251, 191, 36, 0.72), 0 0 0 1px rgba(245, 158, 11, 0.2);
+    }
+
+    /* Dependency SVG arrows */
+    .dep-arrow {
+      fill: none;
+      stroke-width: 1.4;
+      transition: stroke 140ms ease, stroke-width 140ms ease, opacity 140ms ease;
+    }
+    .dep-arrow.is-pending {
+      stroke: rgba(251, 191, 36, 0.48);
+      stroke-dasharray: 4 3;
+    }
+    .dep-arrow.is-satisfied {
+      stroke: rgba(52, 211, 153, 0.42);
+    }
+    .dep-arrow.is-dimmed {
+      opacity: 0.16;
+    }
+    .dep-arrow.is-highlighted {
+      stroke: #38bdf8 !important;
+      stroke-width: 2.3 !important;
+      stroke-dasharray: none !important;
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.5));
+    }
+
     /* Sticky left column shadow when scrolled */
     .sticky-col {
       position: sticky;
@@ -266,85 +295,112 @@
 
       <!-- QUICK ADD FORM (Collapsible) -->
       <div id="add-task-panel" class="hidden pt-3.5 border-t border-slate-800/80">
-        <form id="add-task-form" onsubmit="handleAddTask(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-          <div class="sm:col-span-2 lg:col-span-3">
-            <label for="input-title" class="block text-xs font-medium text-slate-400 mb-1">Descrição da tarefa</label>
-            <input
-              id="input-title"
-              type="text"
-              required
-              placeholder="Ex.: Testar exaustão da clausura do laser"
-              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-            />
-          </div>
-
-          <div class="lg:col-span-2">
-            <label for="input-category" class="block text-xs font-medium text-slate-400 mb-1">Categoria</label>
-            <select
-              id="input-category"
-              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-            >
-              <option value="p1">Prioridade 1 - Laser &amp; Receita Rápida</option>
-              <option value="p2">Prioridade 2 - Homelab &amp; Bancada</option>
-              <option value="p3">Prioridade 3 - Impressões &amp; Flexíveis</option>
-              <option value="p4">Prioridade 4 - Planejamento e Estudos</option>
-            </select>
-          </div>
-
-          <div class="lg:col-span-2">
-            <label for="input-type" class="block text-xs font-medium text-slate-400 mb-1">Tipo</label>
-            <select
-              id="input-type"
-              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-            >
-              <option value="exec">Execução</option>
-              <option value="waiting">Espera</option>
-              <option value="flexible">Flexível</option>
-            </select>
-          </div>
-
-          <div class="sm:col-span-2 lg:col-span-3 grid grid-cols-2 gap-2">
-            <div>
-              <label for="input-start" class="block text-xs font-medium text-slate-400 mb-1">Início</label>
+        <form id="add-task-form" onsubmit="handleAddTask(event)" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <div class="sm:col-span-2 lg:col-span-3">
+              <label for="input-title" class="block text-xs font-medium text-slate-400 mb-1">Descrição da tarefa</label>
               <input
-                id="input-start"
-                type="date"
+                id="input-title"
+                type="text"
                 required
-                value="2026-12-28"
-                min="2026-12-26"
-                max="2027-02-14"
-                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                placeholder="Ex.: Testar exaustão da clausura do laser"
+                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
               />
             </div>
-            <div>
-              <label for="input-end" class="block text-xs font-medium text-slate-400 mb-1">Fim</label>
-              <input
-                id="input-end"
-                type="date"
-                required
-                value="2027-01-05"
-                min="2026-12-26"
-                max="2027-02-14"
-                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
-              />
+
+            <div class="lg:col-span-2">
+              <label for="input-category" class="block text-xs font-medium text-slate-400 mb-1">Categoria</label>
+              <select
+                id="input-category"
+                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              >
+                <option value="p1">Prioridade 1 - Laser &amp; Receita Rápida</option>
+                <option value="p2">Prioridade 2 - Homelab &amp; Bancada</option>
+                <option value="p3">Prioridade 3 - Impressões &amp; Flexíveis</option>
+                <option value="p4">Prioridade 4 - Planejamento e Estudos</option>
+              </select>
+            </div>
+
+            <div class="lg:col-span-2">
+              <label for="input-type" class="block text-xs font-medium text-slate-400 mb-1">Tipo</label>
+              <select
+                id="input-type"
+                class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              >
+                <option value="exec">Execução</option>
+                <option value="waiting">Espera</option>
+                <option value="flexible">Flexível</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-3 grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <label for="input-start" class="block text-xs font-medium text-slate-400">Início</label>
+                  <span id="add-auto-badge" class="hidden rounded bg-sky-500/15 border border-sky-500/35 px-1.5 py-0 text-[9px] font-semibold text-sky-300">Auto</span>
+                </div>
+                <input
+                  id="input-start"
+                  type="date"
+                  required
+                  value="2026-12-28"
+                  min="2026-12-26"
+                  oninput="handleFormDateInput('add')"
+                  class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-surface-900"
+                />
+              </div>
+              <div>
+                <label for="input-end" class="block text-xs font-medium text-slate-400 mb-1">Fim</label>
+                <input
+                  id="input-end"
+                  type="date"
+                  required
+                  value="2027-01-05"
+                  min="2026-12-26"
+                  oninput="handleFormDateInput('add')"
+                  class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+            </div>
+
+            <div class="sm:col-span-2 lg:col-span-2 flex items-center gap-2">
+              <button
+                id="btn-submit-task"
+                type="submit"
+                class="flex-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-2 text-xs transition-colors"
+              >
+                Adicionar
+              </button>
+              <button
+                type="button"
+                onclick="toggleAddForm(false)"
+                class="rounded-lg border border-slate-700 bg-surface-850 hover:bg-surface-800 text-slate-300 px-3 py-2 text-xs font-medium transition-colors"
+              >
+                Fechar
+              </button>
             </div>
           </div>
 
-          <div class="sm:col-span-2 lg:col-span-2 flex items-center gap-2">
-            <button
-              id="btn-submit-task"
-              type="submit"
-              class="flex-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-2 text-xs transition-colors"
-            >
-              Adicionar
-            </button>
-            <button
-              type="button"
-              onclick="toggleAddForm(false)"
-              class="rounded-lg border border-slate-700 bg-surface-850 hover:bg-surface-800 text-slate-300 px-3 py-2 text-xs font-medium transition-colors"
-            >
-              Fechar
-            </button>
+          <!-- Predecessors Multi-Select (Add Form) -->
+          <div class="rounded-lg border border-slate-800/90 bg-surface-950/60 p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-200">🔗 Depende de (predecessoras)</span>
+                <span id="add-pred-count" class="rounded bg-surface-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 tabular-nums">Nenhuma selecionada</span>
+              </div>
+              <button
+                id="add-pred-clear"
+                type="button"
+                onclick="clearFormPredecessors('add')"
+                class="hidden text-[11px] text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+              >
+                Limpar seleção
+              </button>
+            </div>
+            <div id="add-pred-preview" class="hidden rounded-md border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200"></div>
+            <div id="add-pred-picker" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <!-- Rendered dynamically -->
+            </div>
           </div>
         </form>
         <p id="form-error" class="hidden mt-2 text-xs text-rose-400 font-medium"></p>
@@ -374,6 +430,14 @@
           Entrega prevista
         </span>
         <span class="inline-flex items-center gap-1.5">
+          <span class="text-[11px] leading-none">🔗</span>
+          Encadeada (FS)
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bg-amber-500/15 border border-amber-400/70 inline-block"></span>
+          Aguardando dep.
+        </span>
+        <span class="inline-flex items-center gap-1.5">
           <span class="h-3 w-0.5 bg-rose-500 inline-block"></span>
           Hoje (26/12)
         </span>
@@ -387,7 +451,7 @@
     <!-- GANTT + CHECKLIST BOARD -->
     <main class="rounded-xl border border-slate-800/90 bg-surface-900/95 shadow-lg shadow-black/30 overflow-hidden">
       <div id="gantt-scroll-container" class="overflow-x-auto relative">
-        <div id="gantt-root" class="min-w-full">
+        <div id="gantt-root" class="min-w-full relative">
           <!-- Rendered dynamically -->
         </div>
       </div>
@@ -507,6 +571,234 @@
     class="fixed z-50 max-w-xs rounded-lg border border-slate-700/90 bg-surface-950/95 px-3 py-2.5 text-xs shadow-xl shadow-black/60 backdrop-blur-sm opacity-0 hidden"
   ></div>
 
+  <!-- EDIT TASK MODAL (Inline, no alert/confirm) -->
+  <div
+    id="edit-task-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="edit-task-modal-title"
+  >
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-slate-700/90 bg-surface-900 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125" />
+            </svg>
+          </span>
+          <div>
+            <h2 id="edit-task-modal-title" class="text-base font-semibold text-slate-100">Editar tarefa &amp; predecessoras</h2>
+            <p class="text-[11px] text-slate-400">Alterar datas ou dependências recalcula automaticamente as tarefas encadeadas.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="closeEditTaskModal()"
+          class="rounded-lg p-1.5 text-slate-400 hover:bg-surface-800 hover:text-slate-200 transition-colors"
+          aria-label="Fechar modal"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="edit-task-form" onsubmit="handleEditTask(event)" class="space-y-4">
+        <div>
+          <label for="edit-title" class="block text-xs font-medium text-slate-400 mb-1">Descrição da tarefa</label>
+          <input
+            id="edit-title"
+            type="text"
+            required
+            class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-category" class="block text-xs font-medium text-slate-400 mb-1">Categoria</label>
+            <select
+              id="edit-category"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            >
+              <option value="p1">Prioridade 1 - Laser &amp; Receita Rápida</option>
+              <option value="p2">Prioridade 2 - Homelab &amp; Bancada</option>
+              <option value="p3">Prioridade 3 - Impressões &amp; Flexíveis</option>
+              <option value="p4">Prioridade 4 - Planejamento e Estudos</option>
+            </select>
+          </div>
+          <div>
+            <label for="edit-type" class="block text-xs font-medium text-slate-400 mb-1">Tipo</label>
+            <select
+              id="edit-type"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            >
+              <option value="exec">Execução</option>
+              <option value="waiting">Espera</option>
+              <option value="flexible">Flexível</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <label for="edit-start" class="block text-xs font-medium text-slate-400">Início</label>
+              <span id="edit-auto-badge" class="hidden rounded bg-sky-500/15 border border-sky-500/35 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">Calculado automaticamente</span>
+            </div>
+            <input
+              id="edit-start"
+              type="date"
+              required
+              min="2026-12-26"
+              oninput="handleFormDateInput('edit')"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-surface-900"
+            />
+          </div>
+          <div>
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <label for="edit-end" class="block text-xs font-medium text-slate-400">Fim</label>
+              <span id="edit-duration-label" class="text-[10px] text-slate-400 tabular-nums"></span>
+            </div>
+            <input
+              id="edit-end"
+              type="date"
+              required
+              min="2026-12-26"
+              oninput="handleFormDateInput('edit')"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
+            />
+          </div>
+        </div>
+
+        <!-- Predecessors Multi-Select (Edit Modal) -->
+        <div class="rounded-lg border border-slate-800/90 bg-surface-950/65 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-slate-200">🔗 Depende de (predecessoras)</span>
+              <span id="edit-pred-count" class="rounded bg-surface-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 tabular-nums">Nenhuma selecionada</span>
+            </div>
+            <button
+              id="edit-pred-clear"
+              type="button"
+              onclick="clearFormPredecessors('edit')"
+              class="hidden text-[11px] text-slate-400 hover:text-rose-300 transition-colors cursor-pointer"
+            >
+              Limpar seleção
+            </button>
+          </div>
+          <div id="edit-pred-preview" class="hidden rounded-md border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs text-sky-200"></div>
+          <div id="edit-pred-picker" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+
+        <p id="edit-form-error" class="hidden text-xs text-rose-400 font-medium"></p>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button
+            type="button"
+            onclick="closeEditTaskModal()"
+            class="rounded-lg border border-slate-700 bg-surface-850 hover:bg-surface-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors"
+          >
+            Cancelar
+          </button>
+          <button
+            id="btn-save-edit-task"
+            type="submit"
+            class="rounded-lg bg-sky-500 hover:bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors"
+          >
+            Salvar alterações
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT DELIVERY MODAL (Adjust dates & cascade recalculation) -->
+  <div
+    id="edit-delivery-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="edit-delivery-modal-title"
+  >
+    <div class="w-full max-w-md rounded-xl border border-slate-700/90 bg-surface-900 p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+            </svg>
+          </span>
+          <div>
+            <h2 id="edit-delivery-modal-title" class="text-base font-semibold text-slate-100">Editar entrega</h2>
+            <p class="text-[11px] text-slate-400">Adiantar ou atrasar recalcula tarefas dependentes.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="closeEditDeliveryModal()"
+          class="rounded-lg p-1.5 text-slate-400 hover:bg-surface-800 hover:text-slate-200 transition-colors"
+          aria-label="Fechar modal"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="edit-delivery-form" onsubmit="handleEditDelivery(event)" class="space-y-3.5">
+        <div>
+          <label for="edit-del-label" class="block text-xs font-medium text-slate-400 mb-1">Item da entrega</label>
+          <input
+            id="edit-del-label"
+            type="text"
+            required
+            class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-3 py-2 text-sm text-slate-100 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-400"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="edit-del-start" class="block text-xs font-medium text-slate-400 mb-1">Início janela</label>
+            <input
+              id="edit-del-start"
+              type="date"
+              required
+              min="2026-12-26"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-400"
+            />
+          </div>
+          <div>
+            <label for="edit-del-end" class="block text-xs font-medium text-slate-400 mb-1">Previsão final</label>
+            <input
+              id="edit-del-end"
+              type="date"
+              required
+              min="2026-12-26"
+              class="w-full rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-2 text-xs text-slate-100 focus:border-rose-400 focus:outline-none focus:ring-1 focus:ring-rose-400"
+            />
+          </div>
+        </div>
+        <p id="edit-del-dependents-info" class="hidden rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"></p>
+        <p id="edit-del-error" class="hidden text-xs text-rose-400 font-medium"></p>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button
+            type="button"
+            onclick="closeEditDeliveryModal()"
+            class="rounded-lg border border-slate-700 bg-surface-850 hover:bg-surface-800 px-3.5 py-2 text-xs font-medium text-slate-200 transition-colors"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="rounded-lg bg-rose-500 hover:bg-rose-400 px-4 py-2 text-xs font-semibold text-white transition-colors"
+          >
+            Salvar entrega
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- RESET CONFIRMATION MODAL (No confirm()) -->
   <div
     id="reset-modal"
@@ -618,11 +910,18 @@
       flexible: 'bg-slate-700/60 text-slate-300 border-slate-600/80',
     };
 
+    const LEGACY_DELIVERY_ID_MAP = {
+      'del-makita': 'del_disco_makita',
+      'del-enel19': 'del_bateria_enel19',
+      'del-tecido': 'del_tecido_acustico',
+      'del-dca': 'del_serra_dca',
+    };
+
     const DEFAULT_DELIVERIES = [
-      { id: 'del-makita', label: 'Disco Makita 60 dentes', start: '2026-12-29', end: '2026-12-30', received: false },
-      { id: 'del-enel19', label: 'Bateria EN-EL19', start: '2026-12-29', end: '2027-01-02', received: false },
-      { id: 'del-tecido', label: 'Tecido acústico bege', start: '2026-12-30', end: '2027-01-03', received: false },
-      { id: 'del-dca', label: 'Serra circular DCA 1500W', start: '2027-01-02', end: '2027-01-03', received: false },
+      { id: 'del_disco_makita', label: 'Disco Makita 60 dentes', start: '2026-12-29', end: '2026-12-30', received: false },
+      { id: 'del_bateria_enel19', label: 'Bateria EN-EL19', start: '2026-12-29', end: '2027-01-02', received: false },
+      { id: 'del_tecido_acustico', label: 'Tecido acústico bege', start: '2026-12-30', end: '2027-01-03', received: false },
+      { id: 'del_serra_dca', label: 'Serra circular DCA 1500W', start: '2027-01-02', end: '2027-01-03', received: false },
     ];
 
     const DEFAULT_TASKS = [
@@ -920,9 +1219,29 @@
     const DEFAULT_TASK_MAP = Object.fromEntries(DEFAULT_TASKS.map((t) => [t.id, t]));
     const expandedTaskIds = new Set();
 
+    function normalizeDeliveryId(id) {
+      const str = String(id || '');
+      return LEGACY_DELIVERY_ID_MAP[str] || str;
+    }
+
+    function normalizePredecessors(list, selfId = null) {
+      if (!Array.isArray(list)) return [];
+      const seen = new Set();
+      const result = [];
+      for (const rawId of list) {
+        if (typeof rawId !== 'string' && typeof rawId !== 'number') continue;
+        const mapped = normalizeDeliveryId(String(rawId).trim());
+        if (!mapped || mapped === selfId || seen.has(mapped)) continue;
+        seen.add(mapped);
+        result.push(mapped);
+      }
+      return result;
+    }
+
     function cloneTask(t) {
       return {
         ...t,
+        predecessors: normalizePredecessors(t.predecessors, t.id),
         details: Array.isArray(t.details) ? t.details.map((d) => ({ ...d })) : undefined,
       };
     }
@@ -959,6 +1278,7 @@
             type: TYPE_LABELS[t.type] ? t.type : 'exec',
             done: Boolean(t.done),
             custom: Boolean(t.custom),
+            predecessors: normalizePredecessors(t.predecessors, id),
             independentFromBench: Boolean(t.independentFromBench ?? def?.independentFromBench),
             priorityTag: t.priorityTag || def?.priorityTag || '',
             dependency: t.dependency || def?.dependency || '',
@@ -991,13 +1311,21 @@
           }
         }
 
+        const loadedDeliveries = Array.isArray(parsed.deliveries) && parsed.deliveries.length > 0
+          ? parsed.deliveries.map((d) => ({
+              ...d,
+              id: normalizeDeliveryId(d.id),
+              start: /^\d{4}-\d{2}-\d{2}$/.test(d.start) ? d.start : EXEC_START_ISO,
+              end: /^\d{4}-\d{2}-\d{2}$/.test(d.end) ? d.end : EXEC_START_ISO,
+              received: Boolean(d.received),
+            }))
+          : defaults.deliveries;
+
         return {
           version: 2,
           migratedDefaults,
           tasks: loadedTasks,
-          deliveries: Array.isArray(parsed.deliveries) && parsed.deliveries.length > 0
-            ? parsed.deliveries.map((d) => ({ ...d, received: Boolean(d.received) }))
-            : defaults.deliveries,
+          deliveries: loadedDeliveries,
           backlog: Array.isArray(parsed.backlog)
             ? parsed.backlog.map((b) => ({
                 id: String(b.id || 'b-' + Math.random().toString(36).slice(2, 8)),
@@ -1022,6 +1350,170 @@
     }
 
     let state = loadState();
+
+    // =========================================================================
+    // DEPENDENCY ENGINE (Finish-to-Start / FS + Cascade + Cycle Detection)
+    // =========================================================================
+    function getPredecessorNode(predId, tasks = state.tasks, deliveries = state.deliveries) {
+      const del = deliveries.find((d) => d.id === predId);
+      if (del) {
+        return {
+          id: del.id,
+          kind: 'delivery',
+          label: del.label,
+          start: del.start,
+          end: del.end,
+          done: Boolean(del.received),
+        };
+      }
+      const task = tasks.find((t) => t.id === predId);
+      if (task) {
+        return {
+          id: task.id,
+          kind: 'task',
+          label: task.title,
+          start: task.start,
+          end: task.end,
+          done: Boolean(task.done),
+        };
+      }
+      return null;
+    }
+
+    function wouldCreateCycle(taskId, candidatePredIds, tasks = state.tasks) {
+      if (!taskId) return false;
+      const preds = normalizePredecessors(candidatePredIds);
+      if (preds.includes(taskId)) return true;
+
+      const taskMap = new Map(tasks.map((t) => [t.id, t]));
+      const visited = new Set();
+      const stack = [...preds];
+
+      while (stack.length > 0) {
+        const currId = stack.pop();
+        if (currId === taskId) return true;
+        if (visited.has(currId)) continue;
+        visited.add(currId);
+        const currTask = taskMap.get(currId);
+        if (currTask && Array.isArray(currTask.predecessors)) {
+          for (const nextPred of currTask.predecessors) {
+            if (!visited.has(nextPred)) stack.push(nextPred);
+          }
+        }
+      }
+      return false;
+    }
+
+    function computeBottleneck(predecessorIds, tasks = state.tasks, deliveries = state.deliveries) {
+      const nodes = [];
+      for (const pid of normalizePredecessors(predecessorIds)) {
+        const node = getPredecessorNode(pid, tasks, deliveries);
+        if (node) nodes.push(node);
+      }
+      if (nodes.length === 0) return null;
+
+      let maxEndMs = -Infinity;
+      let bottleneckNode = nodes[0];
+      for (const node of nodes) {
+        const endMs = parseISO(node.end);
+        if (endMs > maxEndMs) {
+          maxEndMs = endMs;
+          bottleneckNode = node;
+        }
+      }
+      const calcStartMs = maxEndMs + DAY_MS;
+      return {
+        nodes,
+        maxEndMs,
+        maxEndIso: toISO(maxEndMs),
+        calcStartMs,
+        calcStartIso: toISO(calcStartMs),
+        bottleneckNode,
+      };
+    }
+
+    function getTaskDependencyStatus(task) {
+      const preds = normalizePredecessors(task.predecessors, task.id);
+      const bottleneck = computeBottleneck(preds);
+      if (!bottleneck) {
+        return {
+          hasPredecessors: false,
+          nodes: [],
+          pendingNodes: [],
+          isWaitingDep: false,
+          bottleneck: null,
+        };
+      }
+      const pendingNodes = bottleneck.nodes.filter((n) => !n.done);
+      return {
+        hasPredecessors: true,
+        nodes: bottleneck.nodes,
+        pendingNodes,
+        isWaitingDep: !task.done && pendingNodes.length > 0,
+        bottleneck,
+      };
+    }
+
+    function recalculateDependencies() {
+      const taskMap = new Map(state.tasks.map((t) => [t.id, t]));
+      const inDegree = new Map();
+      const adj = new Map();
+
+      for (const t of state.tasks) {
+        t.predecessors = normalizePredecessors(t.predecessors, t.id).filter(
+          (pid) => Boolean(getPredecessorNode(pid))
+        );
+        inDegree.set(t.id, 0);
+        adj.set(t.id, []);
+      }
+
+      for (const t of state.tasks) {
+        for (const pid of t.predecessors) {
+          if (taskMap.has(pid)) {
+            adj.get(pid).push(t.id);
+            inDegree.set(t.id, inDegree.get(t.id) + 1);
+          }
+        }
+      }
+
+      const queue = [];
+      for (const [id, deg] of inDegree.entries()) {
+        if (deg === 0) queue.push(id);
+      }
+
+      const topoOrder = [];
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        topoOrder.push(curr);
+        for (const nextId of adj.get(curr)) {
+          const nextDeg = inDegree.get(nextId) - 1;
+          inDegree.set(nextId, nextDeg);
+          if (nextDeg === 0) queue.push(nextId);
+        }
+      }
+
+      let shiftedCount = 0;
+      for (const id of topoOrder) {
+        const task = taskMap.get(id);
+        if (!task || task.predecessors.length === 0) continue;
+        const bottleneck = computeBottleneck(task.predecessors);
+        if (!bottleneck) continue;
+
+        const durationDays = Math.max(1, diffDays(parseISO(task.start), parseISO(task.end)) + 1);
+        const newStart = bottleneck.calcStartIso;
+        const newEnd = toISO(bottleneck.calcStartMs + (durationDays - 1) * DAY_MS);
+
+        if (task.start !== newStart || task.end !== newEnd) {
+          task.start = newStart;
+          task.end = newEnd;
+          shiftedCount += 1;
+        }
+      }
+
+      return { shiftedCount };
+    }
+
+    recalculateDependencies();
 
     function saveState() {
       try {
@@ -1062,6 +1554,10 @@
       renderViewToggle();
       renderGantt();
       renderBacklog();
+      const addPanel = document.getElementById('add-task-panel');
+      if (addPanel && !addPanel.classList.contains('hidden')) {
+        renderPredecessorPicker('add');
+      }
     }
 
     function renderStats() {
@@ -1265,29 +1761,57 @@
         const statusIcon = del.received
           ? `<svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
           : `<svg class="w-3 h-3 text-rose-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>`;
+        const depCount = state.tasks.filter((t) => Array.isArray(t.predecessors) && t.predecessors.includes(del.id)).length;
+        const depPill = depCount > 0
+          ? `<span class="inline-flex items-center rounded bg-sky-500/15 border border-sky-500/35 px-1 py-0 text-[9px] font-semibold text-sky-300" title="${depCount} tarefa(s) dependem desta entrega">🔗 ${depCount}</span>`
+          : '';
 
         return `
           <div class="relative h-7 flex items-center">
-            <button
-              type="button"
-              onclick="toggleDelivery('${del.id}')"
-              onmouseenter="showDeliveryTooltip(event, '${del.id}')"
-              onmousemove="moveTooltip(event)"
-              onmouseleave="hideTooltip()"
-              class="group/del absolute inset-y-0 flex items-center cursor-pointer z-20 text-left focus:outline-none"
+            <div
+              class="group/del absolute inset-y-0 flex items-center z-20"
               style="left:${span.leftPct}%; right: 0;"
-              aria-label="Entrega: ${escapeHTML(del.label)} (${formatBR(del.start)} a ${formatBR(del.end)})"
+              onmouseenter="highlightDependencyArrows('${del.id}')"
+              onmouseleave="clearDependencyHighlight()"
             >
-              <span
-                class="h-4 rounded border shrink-0 transition-colors ${rangeBarCls}"
+              <button
+                type="button"
+                onclick="toggleDelivery('${del.id}')"
+                onmouseenter="showDeliveryTooltip(event, '${del.id}')"
+                onmousemove="moveTooltip(event)"
+                onmouseleave="hideTooltip()"
+                class="flex items-center cursor-pointer text-left focus:outline-none h-full"
                 style="width: calc(${(span.widthPct / (100 - span.leftPct)) * 100}%); min-width: 10px;"
-              ></span>
-              <span class="ml-2 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap bg-surface-900/85 border border-slate-800/80 transition-colors ${labelCls}">
+                aria-label="Entrega: ${escapeHTML(del.label)} (${formatBR(del.start)} a ${formatBR(del.end)})"
+              >
+                <span
+                  data-node-id="${del.id}"
+                  class="h-4 w-full rounded border shrink-0 transition-colors ${rangeBarCls}"
+                ></span>
+              </button>
+              <button
+                type="button"
+                onclick="toggleDelivery('${del.id}')"
+                onmouseenter="showDeliveryTooltip(event, '${del.id}')"
+                onmousemove="moveTooltip(event)"
+                onmouseleave="hideTooltip()"
+                class="ml-2 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap bg-surface-900/85 border border-slate-800/80 transition-colors cursor-pointer ${labelCls}"
+              >
                 ${statusIcon}
                 <span>${escapeHTML(del.label)}</span>
                 <span class="text-[10px] text-slate-400 tabular-nums">${formatBRShort(del.start)}–${formatBRShort(del.end)}</span>
-              </span>
-            </button>
+                ${depPill}
+              </button>
+              <button
+                type="button"
+                onclick="openEditDeliveryModal(event, '${del.id}')"
+                title="Editar datas da entrega"
+                aria-label="Editar entrega ${escapeHTML(del.label)}"
+                class="ml-1 opacity-60 hover:opacity-100 rounded p-0.5 text-slate-400 hover:text-rose-300 hover:bg-surface-800 transition-colors cursor-pointer"
+              >
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg>
+              </button>
+            </div>
           </div>
         `;
       }).join('');
@@ -1358,6 +1882,8 @@
 
         for (const task of catTasks) {
           const span = computeSpanPercent(task.start, task.end);
+          const depStatus = getTaskDependencyStatus(task);
+
           let barVisualCls = cat.barBg;
           if (task.done) {
             barVisualCls = 'bar-done text-emerald-200';
@@ -1368,6 +1894,9 @@
           } else {
             barVisualCls = `${cat.barBg} text-slate-950 font-semibold`;
           }
+          if (depStatus.isWaitingDep) {
+            barVisualCls += ' bar-waiting-dep';
+          }
 
           const checkIcon = task.done
             ? `<svg class="w-3 h-3 text-slate-950" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
@@ -1377,12 +1906,24 @@
             ? 'bg-emerald-400 border-emerald-400'
             : 'bg-surface-950 border-slate-600 group-hover:border-slate-400';
 
+          const editBtnHTML = `
+            <button
+              type="button"
+              onclick="openEditTaskModal(event, '${task.id}')"
+              title="Editar tarefa e predecessoras"
+              class="opacity-65 hover:opacity-100 text-slate-400 hover:text-sky-300 p-1 rounded transition-colors shrink-0 cursor-pointer"
+              aria-label="Editar tarefa"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg>
+            </button>
+          `;
+
           const deleteBtnHTML = task.custom
             ? `<button
                  type="button"
                  onclick="deleteTask(event, '${task.id}')"
                  title="Remover tarefa personalizada"
-                 class="opacity-70 hover:opacity-100 text-slate-500 hover:text-rose-400 p-1 rounded transition-colors shrink-0"
+                 class="opacity-70 hover:opacity-100 text-slate-500 hover:text-rose-400 p-1 rounded transition-colors shrink-0 cursor-pointer"
                  aria-label="Remover tarefa"
                >
                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
@@ -1400,6 +1941,18 @@
             ? `<span class="inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-300">${escapeHTML(task.priorityTag)}</span>`
             : '';
 
+          const chainBadgeHTML = depStatus.hasPredecessors
+            ? `<span class="inline-flex items-center gap-0.5 rounded border border-sky-500/35 bg-sky-500/10 px-1.5 py-0 text-[10px] font-medium text-sky-300 max-w-[180px] truncate" title="Depende de: ${escapeHTML(depStatus.nodes.map((n) => n.label).join(', '))}">
+                 🔗 ${depStatus.nodes.length === 1 ? escapeHTML(truncate(depStatus.nodes[0].label, 22)) : `${depStatus.nodes.length} pred.`}
+               </span>`
+            : '';
+
+          const waitingDepBadgeHTML = depStatus.isWaitingDep
+            ? `<span class="inline-flex items-center gap-0.5 rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0 text-[10px] font-medium text-amber-200" title="Aguardando: ${escapeHTML(depStatus.pendingNodes.map((n) => n.label).join(', '))}">
+                 ⏳ Aguardando dep.
+               </span>`
+            : '';
+
           const detailsToggleBtnHTML = hasDetails
             ? `<button
                  type="button"
@@ -1412,7 +1965,11 @@
             : '';
 
           bodyHTML += `
-            <div class="group flex border-b border-slate-800/60 hover:bg-surface-850/45 transition-colors">
+            <div
+              class="group flex border-b border-slate-800/60 hover:bg-surface-850/45 transition-colors"
+              onmouseenter="highlightDependencyArrows('${task.id}')"
+              onmouseleave="clearDependencyHighlight()"
+            >
               <!-- Checklist Cell -->
               <div
                 class="${leftColClasses} bg-surface-900 group-hover:bg-surface-850 px-3 sm:px-4 py-2.5 flex items-start gap-2.5 cursor-pointer select-none transition-colors"
@@ -1428,12 +1985,17 @@
                   <div class="mt-1 flex flex-wrap items-center gap-1.5">
                     <span class="text-[10px] text-slate-500 tabular-nums">${formatBRShort(task.start)} → ${formatBRShort(task.end)}</span>
                     <span class="inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-medium ${TYPE_BADGE_CLASSES[task.type]}">${TYPE_LABELS[task.type]}</span>
+                    ${chainBadgeHTML}
+                    ${waitingDepBadgeHTML}
                     ${independentBadgeHTML}
                     ${priorityBadgeHTML}
                     ${detailsToggleBtnHTML}
                   </div>
                 </div>
-                ${deleteBtnHTML}
+                <div class="flex items-center gap-0.5 shrink-0">
+                  ${editBtnHTML}
+                  ${deleteBtnHTML}
+                </div>
               </div>
 
               <!-- Gantt Timeline Cell -->
@@ -1441,6 +2003,7 @@
                 ${bgGridHTML}
                 <button
                   type="button"
+                  data-node-id="${task.id}"
                   onclick="toggleTask('${task.id}')"
                   onmouseenter="showTaskTooltip(event, '${task.id}')"
                   onmousemove="moveTooltip(event)"
@@ -1450,6 +2013,7 @@
                   aria-label="${escapeHTML(task.title)} (${formatBR(task.start)} a ${formatBR(task.end)})"
                 >
                   ${task.done ? '<svg class="w-3.5 h-3.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>' : ''}
+                  ${depStatus.hasPredecessors && !task.done ? `<span class="shrink-0 text-[10px] leading-none" aria-hidden="true">${depStatus.isWaitingDep ? '⏳' : '🔗'}</span>` : ''}
                   <span class="truncate">${escapeHTML(task.title)}</span>
                 </button>
               </div>
@@ -1503,8 +2067,175 @@
 
         ${deliveriesBandHTML}
         ${bodyHTML}
+        <svg id="gantt-arrows-svg" class="pointer-events-none absolute top-0 left-0 z-[15] overflow-visible" aria-hidden="true"></svg>
+      `;
+
+      requestAnimationFrame(renderDependencyArrows);
+    }
+
+    // =========================================================================
+    // SVG DEPENDENCY CONNECTORS
+    // =========================================================================
+    function buildRoundedOrthogonalPath(points, radius = 5) {
+      if (points.length < 2) return '';
+      let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+      for (let i = 1; i < points.length - 1; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const next = points[i + 1];
+        const v1x = curr.x - prev.x;
+        const v1y = curr.y - prev.y;
+        const v2x = next.x - curr.x;
+        const v2y = next.y - curr.y;
+        const len1 = Math.hypot(v1x, v1y);
+        const len2 = Math.hypot(v2x, v2y);
+        if (len1 < 0.5 || len2 < 0.5) continue;
+        const r = Math.min(radius, len1 / 2, len2 / 2);
+        const p1x = curr.x - (v1x / len1) * r;
+        const p1y = curr.y - (v1y / len1) * r;
+        const p2x = curr.x + (v2x / len2) * r;
+        const p2y = curr.y + (v2y / len2) * r;
+        d += ` L ${p1x.toFixed(1)} ${p1y.toFixed(1)} Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${p2x.toFixed(1)} ${p2y.toFixed(1)}`;
+      }
+      const last = points[points.length - 1];
+      d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+      return d;
+    }
+
+    function renderDependencyArrows() {
+      const root = document.getElementById('gantt-root');
+      const svg = document.getElementById('gantt-arrows-svg');
+      if (!root || !svg) return;
+
+      const rootRect = root.getBoundingClientRect();
+      svg.setAttribute('width', String(root.scrollWidth));
+      svg.setAttribute('height', String(root.scrollHeight));
+
+      const nodeMap = new Map();
+      root.querySelectorAll('[data-node-id]').forEach((el) => {
+        nodeMap.set(el.getAttribute('data-node-id'), el);
+      });
+
+      const paths = [];
+      const filteredTasks = getFilteredTasks();
+
+      for (const task of filteredTasks) {
+        if (!Array.isArray(task.predecessors) || task.predecessors.length === 0) continue;
+        const dstEl = nodeMap.get(task.id);
+        if (!dstEl) continue;
+        const dstRect = dstEl.getBoundingClientRect();
+        const dstX = dstRect.left - rootRect.left - 2;
+        const dstY = dstRect.top - rootRect.top + dstRect.height / 2;
+
+        for (const predId of task.predecessors) {
+          const srcEl = nodeMap.get(predId);
+          if (!srcEl) continue;
+          const srcRect = srcEl.getBoundingClientRect();
+          const srcX = srcRect.right - rootRect.left + 1;
+          const srcY = srcRect.top - rootRect.top + srcRect.height / 2;
+
+          const predNode = getPredecessorNode(predId);
+          const isSatisfied = Boolean(predNode && predNode.done);
+          const dx = dstX - srcX;
+          const dy = dstY - srcY;
+
+          let pts;
+          if (dx >= 14) {
+            const midX = srcX + Math.min(16, dx / 2);
+            pts = [
+              { x: srcX, y: srcY },
+              { x: midX, y: srcY },
+              { x: midX, y: dstY },
+              { x: dstX, y: dstY },
+            ];
+          } else {
+            const stub = 10;
+            const approach = 10;
+            const midY = Math.abs(dy) < 28
+              ? srcY + dy / 2
+              : dstY + (dy >= 0 ? -14 : 14);
+            pts = [
+              { x: srcX, y: srcY },
+              { x: srcX + stub, y: srcY },
+              { x: srcX + stub, y: midY },
+              { x: dstX - approach, y: midY },
+              { x: dstX - approach, y: dstY },
+              { x: dstX, y: dstY },
+            ];
+          }
+
+          const d = buildRoundedOrthogonalPath(pts, 4);
+          const cls = isSatisfied ? 'dep-arrow is-satisfied' : 'dep-arrow is-pending';
+          const markerId = isSatisfied ? 'arrow-satisfied' : 'arrow-pending';
+          paths.push(
+            `<path class="${cls}" data-from="${escapeHTML(predId)}" data-to="${escapeHTML(task.id)}" data-marker-default="${markerId}" d="${d}" marker-end="url(#${markerId})" />`
+          );
+        }
+      }
+
+      if (paths.length === 0) {
+        svg.innerHTML = '';
+        return;
+      }
+
+      svg.innerHTML = `
+        <defs>
+          <marker id="arrow-pending" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 7 4 L 0 7 z" fill="rgba(251, 191, 36, 0.75)" />
+          </marker>
+          <marker id="arrow-satisfied" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 7 4 L 0 7 z" fill="rgba(52, 211, 153, 0.7)" />
+          </marker>
+          <marker id="arrow-highlight" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 0 1 L 7 4 L 0 7 z" fill="#38bdf8" />
+          </marker>
+        </defs>
+        ${paths.join('')}
       `;
     }
+
+    function highlightDependencyArrows(nodeId) {
+      const svg = document.getElementById('gantt-arrows-svg');
+      if (!svg) return;
+      const paths = svg.querySelectorAll('path.dep-arrow');
+      if (paths.length === 0) return;
+
+      let hasMatch = false;
+      paths.forEach((p) => {
+        const match = p.getAttribute('data-from') === nodeId || p.getAttribute('data-to') === nodeId;
+        if (match) hasMatch = true;
+      });
+      if (!hasMatch) return;
+
+      paths.forEach((p) => {
+        const match = p.getAttribute('data-from') === nodeId || p.getAttribute('data-to') === nodeId;
+        if (match) {
+          p.classList.add('is-highlighted');
+          p.classList.remove('is-dimmed');
+          p.setAttribute('marker-end', 'url(#arrow-highlight)');
+          svg.appendChild(p); // bring to front
+        } else {
+          p.classList.add('is-dimmed');
+          p.classList.remove('is-highlighted');
+        }
+      });
+    }
+
+    function clearDependencyHighlight() {
+      const svg = document.getElementById('gantt-arrows-svg');
+      if (!svg) return;
+      svg.querySelectorAll('path.dep-arrow').forEach((p) => {
+        p.classList.remove('is-highlighted', 'is-dimmed');
+        const defMarker = p.getAttribute('data-marker-default') || 'arrow-pending';
+        p.setAttribute('marker-end', `url(#${defMarker})`);
+      });
+    }
+
+    let arrowResizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(arrowResizeTimer);
+      arrowResizeTimer = setTimeout(renderDependencyArrows, 80);
+    });
 
     // =========================================================================
     // INTERACTIONS
@@ -1540,6 +2271,12 @@
       const idx = state.tasks.findIndex((t) => t.id === id);
       if (idx === -1) return;
       const [removed] = state.tasks.splice(idx, 1);
+      for (const t of state.tasks) {
+        if (Array.isArray(t.predecessors) && t.predecessors.includes(id)) {
+          t.predecessors = t.predecessors.filter((pid) => pid !== id);
+        }
+      }
+      recalculateDependencies();
       saveState();
       renderAll();
       showToast(`Tarefa removida: "${truncate(removed.title, 42)}"`, 'info');
@@ -1557,6 +2294,210 @@
       renderAll();
     }
 
+    // =========================================================================
+    // PREDECESSOR MULTI-SELECT PICKER & AUTO-DATE SYNC (Add & Edit Forms)
+    // =========================================================================
+    const addFormPredecessors = new Set();
+    const editFormPredecessors = new Set();
+    let editingTaskId = null;
+    let editingDeliveryId = null;
+    let addFormDurationDays = 9; // default 2026-12-28 to 2027-01-05
+    let editFormDurationDays = 1;
+
+    function getFormConfig(mode) {
+      if (mode === 'edit') {
+        return {
+          set: editFormPredecessors,
+          excludeTaskId: editingTaskId,
+          startEl: document.getElementById('edit-start'),
+          endEl: document.getElementById('edit-end'),
+          autoBadgeEl: document.getElementById('edit-auto-badge'),
+          previewEl: document.getElementById('edit-pred-preview'),
+          countEl: document.getElementById('edit-pred-count'),
+          clearBtnEl: document.getElementById('edit-pred-clear'),
+          pickerEl: document.getElementById('edit-pred-picker'),
+          durationLabelEl: document.getElementById('edit-duration-label'),
+        };
+      }
+      return {
+        set: addFormPredecessors,
+        excludeTaskId: null,
+        startEl: document.getElementById('input-start'),
+        endEl: document.getElementById('input-end'),
+        autoBadgeEl: document.getElementById('add-auto-badge'),
+        previewEl: document.getElementById('add-pred-preview'),
+        countEl: document.getElementById('add-pred-count'),
+        clearBtnEl: document.getElementById('add-pred-clear'),
+        pickerEl: document.getElementById('add-pred-picker'),
+        durationLabelEl: null,
+      };
+    }
+
+    function getFormDuration(mode) {
+      return mode === 'edit' ? editFormDurationDays : addFormDurationDays;
+    }
+
+    function setFormDuration(mode, days) {
+      const safe = Math.max(1, Number(days) || 1);
+      if (mode === 'edit') editFormDurationDays = safe;
+      else addFormDurationDays = safe;
+    }
+
+    function handleFormDateInput(mode) {
+      const cfg = getFormConfig(mode);
+      if (cfg.startEl.value && cfg.endEl.value) {
+        const sMs = parseISO(cfg.startEl.value);
+        const eMs = parseISO(cfg.endEl.value);
+        if (eMs >= sMs) {
+          const days = diffDays(sMs, eMs) + 1;
+          setFormDuration(mode, days);
+          if (cfg.durationLabelEl) {
+            cfg.durationLabelEl.textContent = `Duração: ${days} ${days === 1 ? 'dia' : 'dias'}`;
+          }
+        }
+      }
+    }
+
+    function renderPredecessorPicker(mode) {
+      const cfg = getFormConfig(mode);
+      if (!cfg.pickerEl) return;
+
+      const deliveriesHTML = state.deliveries.map((del) => {
+        const checked = cfg.set.has(del.id);
+        return `
+          <label class="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${checked ? 'border-sky-500/50 bg-sky-500/10 text-slate-100' : 'border-slate-800/90 bg-surface-900/75 text-slate-300 hover:border-slate-700'}">
+            <input
+              type="checkbox"
+              class="mt-0.5 rounded border-slate-600 bg-surface-950 text-sky-500 focus:ring-sky-500 cursor-pointer"
+              ${checked ? 'checked' : ''}
+              onchange="toggleFormPredecessor('${mode}', '${del.id}', this)"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-medium">${escapeHTML(del.label)}</span>
+              <span class="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
+                <span>Fim: ${formatBRShort(del.end)}</span>
+                <span class="${del.received ? 'text-emerald-400' : 'text-rose-300'}">${del.received ? '· Recebida' : '· Pendente'}</span>
+              </span>
+            </span>
+          </label>
+        `;
+      }).join('');
+
+      const candidateTasks = state.tasks.filter((t) => t.id !== cfg.excludeTaskId);
+      const tasksHTML = candidateTasks.map((t) => {
+        const checked = cfg.set.has(t.id);
+        const cat = CATEGORY_MAP[t.category];
+        return `
+          <label class="flex items-start gap-2 rounded-md border px-2.5 py-1.5 text-xs cursor-pointer transition-colors ${checked ? 'border-sky-500/50 bg-sky-500/10 text-slate-100' : 'border-slate-800/90 bg-surface-900/75 text-slate-300 hover:border-slate-700'}">
+            <input
+              type="checkbox"
+              class="mt-0.5 rounded border-slate-600 bg-surface-950 text-sky-500 focus:ring-sky-500 cursor-pointer"
+              ${checked ? 'checked' : ''}
+              onchange="toggleFormPredecessor('${mode}', '${t.id}', this)"
+            />
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-1.5">
+                <span class="h-1.5 w-1.5 rounded-full ${cat.dotClass} shrink-0"></span>
+                <span class="truncate font-medium">${escapeHTML(t.title)}</span>
+              </span>
+              <span class="flex items-center gap-1.5 text-[10px] text-slate-400 tabular-nums">
+                <span>Fim: ${formatBRShort(t.end)}</span>
+                <span class="${t.done ? 'text-emerald-400' : 'text-amber-300'}">${t.done ? '· Concluída' : '· Pendente'}</span>
+              </span>
+            </span>
+          </label>
+        `;
+      }).join('');
+
+      cfg.pickerEl.innerHTML = `
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-rose-300">Entregas (${state.deliveries.length})</div>
+          <div class="space-y-1 max-h-40 overflow-y-auto pr-1">${deliveriesHTML}</div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">Tarefas (${candidateTasks.length})</div>
+          <div class="space-y-1 max-h-40 overflow-y-auto pr-1">${tasksHTML}</div>
+        </div>
+      `;
+
+      syncFormDependencyDates(mode);
+    }
+
+    function toggleFormPredecessor(mode, predId, checkboxEl) {
+      const cfg = getFormConfig(mode);
+      const wantAdd = Boolean(checkboxEl.checked);
+
+      if (wantAdd) {
+        if (mode === 'edit' && editingTaskId) {
+          const candidate = [...cfg.set, predId];
+          if (wouldCreateCycle(editingTaskId, candidate)) {
+            checkboxEl.checked = false;
+            showToast('Referência circular bloqueada: essa predecessora já depende desta tarefa (direta ou indiretamente).', 'warning');
+            return;
+          }
+        }
+        cfg.set.add(predId);
+      } else {
+        cfg.set.delete(predId);
+      }
+      renderPredecessorPicker(mode);
+    }
+
+    function clearFormPredecessors(mode) {
+      const cfg = getFormConfig(mode);
+      cfg.set.clear();
+      renderPredecessorPicker(mode);
+    }
+
+    function syncFormDependencyDates(mode) {
+      const cfg = getFormConfig(mode);
+      const count = cfg.set.size;
+
+      if (cfg.countEl) {
+        cfg.countEl.textContent = count === 0
+          ? 'Nenhuma selecionada'
+          : `${count} ${count === 1 ? 'selecionada' : 'selecionadas'}`;
+      }
+      if (cfg.clearBtnEl) {
+        cfg.clearBtnEl.classList.toggle('hidden', count === 0);
+      }
+
+      const bottleneck = computeBottleneck([...cfg.set]);
+      if (bottleneck) {
+        const durationDays = getFormDuration(mode);
+        const calcStart = bottleneck.calcStartIso;
+        const calcEnd = toISO(bottleneck.calcStartMs + (durationDays - 1) * DAY_MS);
+
+        cfg.startEl.value = calcStart;
+        cfg.startEl.disabled = true;
+        cfg.endEl.min = calcStart;
+        cfg.endEl.value = calcEnd;
+
+        if (cfg.autoBadgeEl) cfg.autoBadgeEl.classList.remove('hidden');
+        if (cfg.durationLabelEl) {
+          cfg.durationLabelEl.textContent = `Duração: ${durationDays} ${durationDays === 1 ? 'dia' : 'dias'}`;
+        }
+        if (cfg.previewEl) {
+          const bNode = bottleneck.bottleneckNode;
+          const kindLabel = bNode.kind === 'delivery' ? 'Entrega' : 'Tarefa';
+          cfg.previewEl.innerHTML = `
+            <span class="font-semibold text-sky-100">Início calculado: ${formatBR(calcStart)}</span>
+            <span class="text-sky-300/90"> · Gargalo (${kindLabel}): <strong>${escapeHTML(truncate(bNode.label, 52))}</strong> (fim em ${formatBR(bNode.end)})</span>
+          `;
+          cfg.previewEl.classList.remove('hidden');
+        }
+      } else {
+        cfg.startEl.disabled = false;
+        cfg.endEl.min = WINDOW_START;
+        if (cfg.autoBadgeEl) cfg.autoBadgeEl.classList.add('hidden');
+        if (cfg.previewEl) cfg.previewEl.classList.add('hidden');
+        if (cfg.durationLabelEl && cfg.startEl.value && cfg.endEl.value) {
+          const days = Math.max(1, diffDays(parseISO(cfg.startEl.value), parseISO(cfg.endEl.value)) + 1);
+          cfg.durationLabelEl.textContent = `Duração: ${days} ${days === 1 ? 'dia' : 'dias'}`;
+        }
+      }
+    }
+
     function toggleAddForm(forceOpen) {
       const panel = document.getElementById('add-task-panel');
       const isHidden = panel.classList.contains('hidden');
@@ -1564,6 +2505,12 @@
       panel.classList.toggle('hidden', !open);
       document.getElementById('form-error').classList.add('hidden');
       if (open) {
+        const sVal = document.getElementById('input-start').value;
+        const eVal = document.getElementById('input-end').value;
+        if (sVal && eVal && parseISO(eVal) >= parseISO(sVal)) {
+          addFormDurationDays = diffDays(parseISO(sVal), parseISO(eVal)) + 1;
+        }
+        renderPredecessorPicker('add');
         document.getElementById('input-title').focus();
       }
     }
@@ -1580,14 +2527,24 @@
       const title = titleEl.value.trim();
       const category = catEl.value;
       const type = typeEl.value;
-      const start = startEl.value;
-      const end = endEl.value;
+      const predecessors = [...addFormPredecessors];
+      let start = startEl.value;
+      let end = endEl.value;
 
       if (!title) {
         errEl.textContent = 'Informe uma descrição para a tarefa.';
         errEl.classList.remove('hidden');
         return;
       }
+
+      const bottleneck = computeBottleneck(predecessors);
+      if (bottleneck) {
+        start = bottleneck.calcStartIso;
+        if (!end || parseISO(end) < parseISO(start)) {
+          end = toISO(bottleneck.calcStartMs + (addFormDurationDays - 1) * DAY_MS);
+        }
+      }
+
       if (!start || !end || parseISO(end) < parseISO(start)) {
         errEl.textContent = 'A data de fim deve ser igual ou posterior à data de início.';
         errEl.classList.remove('hidden');
@@ -1604,7 +2561,10 @@
         type,
         done: false,
         custom: true,
+        predecessors,
       });
+
+      recalculateDependencies();
 
       // If filtering another category, switch to All or the new task's category so user sees it
       if (state.categoryFilter !== 'all' && state.categoryFilter !== category) {
@@ -1614,7 +2574,184 @@
       saveState();
       renderAll();
       titleEl.value = '';
+      addFormPredecessors.clear();
+      startEl.value = '2026-12-28';
+      endEl.value = '2027-01-05';
+      addFormDurationDays = 9;
+      renderPredecessorPicker('add');
       showToast(`Tarefa adicionada: "${truncate(title, 44)}"`, 'success');
+    }
+
+    // =========================================================================
+    // EDIT TASK MODAL
+    // =========================================================================
+    function openEditTaskModal(ev, taskId) {
+      ev.stopPropagation();
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+
+      editingTaskId = task.id;
+      editFormPredecessors.clear();
+      for (const pid of normalizePredecessors(task.predecessors, task.id)) {
+        editFormPredecessors.add(pid);
+      }
+
+      editFormDurationDays = Math.max(1, diffDays(parseISO(task.start), parseISO(task.end)) + 1);
+      document.getElementById('edit-title').value = task.title;
+      document.getElementById('edit-category').value = task.category;
+      document.getElementById('edit-type').value = task.type;
+      document.getElementById('edit-start').value = task.start;
+      document.getElementById('edit-end').value = task.end;
+      document.getElementById('edit-form-error').classList.add('hidden');
+
+      renderPredecessorPicker('edit');
+
+      const modal = document.getElementById('edit-task-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('edit-title').focus();
+    }
+
+    function closeEditTaskModal() {
+      const modal = document.getElementById('edit-task-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingTaskId = null;
+      editFormPredecessors.clear();
+    }
+
+    function handleEditTask(ev) {
+      ev.preventDefault();
+      if (!editingTaskId) return;
+      const task = state.tasks.find((t) => t.id === editingTaskId);
+      if (!task) return;
+
+      const title = document.getElementById('edit-title').value.trim();
+      const category = document.getElementById('edit-category').value;
+      const type = document.getElementById('edit-type').value;
+      const startEl = document.getElementById('edit-start');
+      const endEl = document.getElementById('edit-end');
+      const errEl = document.getElementById('edit-form-error');
+      const predecessors = [...editFormPredecessors];
+
+      if (!title) {
+        errEl.textContent = 'Informe uma descrição para a tarefa.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (wouldCreateCycle(task.id, predecessors)) {
+        showToast('Referência circular bloqueada: não é possível criar um ciclo entre tarefas.', 'warning');
+        return;
+      }
+
+      let start = startEl.value;
+      let end = endEl.value;
+      const bottleneck = computeBottleneck(predecessors);
+      if (bottleneck) {
+        start = bottleneck.calcStartIso;
+        if (!end || parseISO(end) < parseISO(start)) {
+          end = toISO(bottleneck.calcStartMs + (editFormDurationDays - 1) * DAY_MS);
+        }
+      }
+
+      if (!start || !end || parseISO(end) < parseISO(start)) {
+        errEl.textContent = 'A data de fim deve ser igual ou posterior à data de início.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      task.title = title;
+      task.category = category;
+      task.type = type;
+      task.start = start;
+      task.end = end;
+      task.predecessors = predecessors;
+
+      const { shiftedCount } = recalculateDependencies();
+      saveState();
+      renderAll();
+      closeEditTaskModal();
+
+      const suffix = shiftedCount > 0
+        ? ` · ${shiftedCount} ${shiftedCount === 1 ? 'dependente recalculada' : 'dependentes recalculadas'}`
+        : '';
+      showToast(`Tarefa salva: "${truncate(title, 38)}"${suffix}`, 'success');
+    }
+
+    // =========================================================================
+    // EDIT DELIVERY MODAL
+    // =========================================================================
+    function openEditDeliveryModal(ev, delId) {
+      ev.stopPropagation();
+      const del = state.deliveries.find((d) => d.id === delId);
+      if (!del) return;
+
+      editingDeliveryId = del.id;
+      document.getElementById('edit-del-label').value = del.label;
+      document.getElementById('edit-del-start').value = del.start;
+      document.getElementById('edit-del-end').value = del.end;
+      document.getElementById('edit-del-error').classList.add('hidden');
+
+      const depTasks = state.tasks.filter((t) => Array.isArray(t.predecessors) && t.predecessors.includes(del.id));
+      const infoEl = document.getElementById('edit-del-dependents-info');
+      if (depTasks.length > 0) {
+        infoEl.textContent = `${depTasks.length} ${depTasks.length === 1 ? 'tarefa depende' : 'tarefas dependem'} diretamente desta entrega e serão recalculadas automaticamente.`;
+        infoEl.classList.remove('hidden');
+      } else {
+        infoEl.classList.add('hidden');
+      }
+
+      const modal = document.getElementById('edit-delivery-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('edit-del-end').focus();
+    }
+
+    function closeEditDeliveryModal() {
+      const modal = document.getElementById('edit-delivery-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingDeliveryId = null;
+    }
+
+    function handleEditDelivery(ev) {
+      ev.preventDefault();
+      if (!editingDeliveryId) return;
+      const del = state.deliveries.find((d) => d.id === editingDeliveryId);
+      if (!del) return;
+
+      const label = document.getElementById('edit-del-label').value.trim();
+      const start = document.getElementById('edit-del-start').value;
+      const end = document.getElementById('edit-del-end').value;
+      const errEl = document.getElementById('edit-del-error');
+
+      if (!label) {
+        errEl.textContent = 'Informe o nome da entrega.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      if (!start || !end || parseISO(end) < parseISO(start)) {
+        errEl.textContent = 'A previsão final deve ser igual ou posterior ao início da janela.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      del.label = label;
+      del.start = start;
+      del.end = end;
+
+      const { shiftedCount } = recalculateDependencies();
+      saveState();
+      renderAll();
+      closeEditDeliveryModal();
+
+      const suffix = shiftedCount > 0
+        ? ` · ${shiftedCount} ${shiftedCount === 1 ? 'tarefa recalculada em cascata' : 'tarefas recalculadas em cascata'}`
+        : '';
+      showToast(`Entrega atualizada: ${del.label}${suffix}`, 'success');
     }
 
     function renderBacklog() {
@@ -1829,13 +2966,21 @@
       showToast('Cronograma restaurado para os dados padrão.', 'info');
     }
 
-    // Close modal on backdrop click or Escape key
+    // Close modals on backdrop click or Escape key
     document.getElementById('reset-modal').addEventListener('click', (e) => {
       if (e.target.id === 'reset-modal') closeResetModal();
+    });
+    document.getElementById('edit-task-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'edit-task-modal') closeEditTaskModal();
+    });
+    document.getElementById('edit-delivery-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'edit-delivery-modal') closeEditDeliveryModal();
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeResetModal();
+        closeEditTaskModal();
+        closeEditDeliveryModal();
         hideTooltip();
       }
     });
@@ -1860,6 +3005,7 @@
       if (!task) return;
       const cat = CATEGORY_MAP[task.category];
       const days = diffDays(parseISO(task.start), parseISO(task.end)) + 1;
+      const depStatus = getTaskDependencyStatus(task);
 
       const metaBadges = [
         task.independentFromBench
@@ -1868,7 +3014,29 @@
         task.priorityTag
           ? `<span class="inline-flex items-center rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">${escapeHTML(task.priorityTag)}</span>`
           : '',
+        depStatus.isWaitingDep
+          ? `<span class="inline-flex items-center rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">⏳ Aguardando dependência</span>`
+          : '',
       ].filter(Boolean).join('');
+
+      const predsBlock = depStatus.hasPredecessors
+        ? `
+          <div class="pt-1 border-t border-slate-800/80 space-y-1">
+            <div class="text-[10px] font-semibold uppercase tracking-wide text-sky-300">🔗 Predecessoras (${depStatus.nodes.length})</div>
+            <ul class="space-y-0.5 text-[11px]">
+              ${depStatus.nodes.map((n) => {
+                const isBottleneck = depStatus.bottleneck && depStatus.bottleneck.bottleneckNode.id === n.id;
+                return `
+                  <li class="flex items-center justify-between gap-2 text-slate-300">
+                    <span class="truncate">${n.done ? '✓' : '⏳'} ${escapeHTML(truncate(n.label, 34))}${isBottleneck ? ' <span class="text-sky-300 font-semibold">(gargalo)</span>' : ''}</span>
+                    <span class="shrink-0 tabular-nums text-[10px] text-slate-400">fim ${formatBRShort(n.end)}</span>
+                  </li>
+                `;
+              }).join('')}
+            </ul>
+          </div>
+        `
+        : '';
 
       const depBlock = task.dependency
         ? `<p class="pt-1 border-t border-slate-800/80 text-[11px] leading-snug text-slate-300"><span class="text-slate-400 font-medium">Nota / Dep.:</span> ${escapeHTML(task.dependency)}</p>`
@@ -1887,8 +3055,9 @@
             <span class="text-slate-300 font-medium">${TYPE_LABELS[task.type]}</span>
             <span class="${task.done ? 'text-emerald-400 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : 'Pendente'}</span>
           </div>
+          ${predsBlock}
           ${depBlock}
-          <p class="text-[10px] text-slate-500">Clique para alternar status</p>
+          <p class="text-[10px] text-slate-500">Clique para alternar status · Lápis para editar</p>
         </div>
       `;
       tooltipEl.classList.remove('hidden');
@@ -1900,6 +3069,10 @@
       const del = state.deliveries.find((d) => d.id === id);
       if (!del) return;
       const days = diffDays(parseISO(del.start), parseISO(del.end)) + 1;
+      const depTasks = state.tasks.filter((t) => Array.isArray(t.predecessors) && t.predecessors.includes(del.id));
+      const depInfo = depTasks.length > 0
+        ? `<div class="pt-1 border-t border-slate-800/80 text-[11px] text-sky-300">🔗 Libera ${depTasks.length} ${depTasks.length === 1 ? 'tarefa' : 'tarefas'}: ${escapeHTML(depTasks.map((t) => truncate(t.title, 28)).join(', '))}</div>`
+        : '';
 
       tooltipEl.innerHTML = `
         <div class="space-y-1">
@@ -1911,7 +3084,8 @@
           <div class="text-[11px] ${del.received ? 'text-emerald-400 font-semibold' : 'text-rose-300'}">
             Status: ${del.received ? 'Recebida' : 'Aguardando entrega'}
           </div>
-          <p class="text-[10px] text-slate-500">Clique para marcar como recebida</p>
+          ${depInfo}
+          <p class="text-[10px] text-slate-500">Clique para marcar como recebida · Lápis para alterar datas</p>
         </div>
       `;
       tooltipEl.classList.remove('hidden');
@@ -1953,14 +3127,18 @@
       const el = document.createElement('div');
       const colorCls = variant === 'success'
         ? 'border-emerald-500/40 bg-surface-900/95 text-emerald-100'
-        : variant === 'error'
-          ? 'border-rose-500/40 bg-surface-900/95 text-rose-100'
-          : 'border-slate-700 bg-surface-900/95 text-slate-100';
+        : variant === 'warning'
+          ? 'border-amber-500/50 bg-surface-900/95 text-amber-100'
+          : variant === 'error'
+            ? 'border-rose-500/40 bg-surface-900/95 text-rose-100'
+            : 'border-slate-700 bg-surface-900/95 text-slate-100';
       const dotCls = variant === 'success'
         ? 'bg-emerald-400'
-        : variant === 'error'
-          ? 'bg-rose-400'
-          : 'bg-sky-400';
+        : variant === 'warning'
+          ? 'bg-amber-400'
+          : variant === 'error'
+            ? 'bg-rose-400'
+            : 'bg-sky-400';
 
       el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs shadow-xl shadow-black/50 backdrop-blur-sm ${colorCls}`;
       el.innerHTML = `
@@ -1974,7 +3152,7 @@
         el.style.opacity = '0';
         el.style.transform = 'translateY(6px)';
         setTimeout(() => el.remove(), 200);
-      }, 2800);
+      }, 3200);
     }
 
     // =========================================================================
