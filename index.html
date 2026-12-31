@@ -453,7 +453,7 @@
 
       <!-- LEGEND -->
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2.5 border-t border-slate-800/70 text-xs text-slate-400">
-        <span class="font-medium text-slate-300">Legenda:</span>
+        <span class="font-medium text-slate-300">Legenda (tarefas e entregas):</span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-2.5 w-5 rounded-sm bg-amber-500/85 inline-block"></span>
           Execução
@@ -468,7 +468,7 @@
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-2.5 w-5 rounded-sm bar-done inline-block"></span>
-          Concluída
+          Concluída / Recebida
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-2.5 w-5 rounded-sm bar-planned-remaining inline-block"></span>
@@ -488,7 +488,7 @@
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-2.5 w-5 rounded-sm bar-delay-open inline-block"></span>
-          Atraso / estouro
+          Atraso / estouro (tarefas e entregas)
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-3 w-0.5 bg-rose-500 inline-block"></span>
@@ -1738,6 +1738,127 @@
       };
     }
 
+    function computeDeliveryBarLayout(del) {
+      const todayIso = TODAY_ISO;
+      const plannedStart = isValidISO(del.plannedStart) ? del.plannedStart : del.start;
+      const plannedEnd = isValidISO(del.plannedEnd) ? del.plannedEnd : del.end;
+      const startMs = parseISO(plannedStart);
+      const endMs = parseISO(plannedEnd);
+      const todayMs = parseISO(todayIso);
+      const receivedAt = del.received && isValidISO(del.receivedAt) ? del.receivedAt : null;
+
+      if (del.received && receivedAt) {
+        const recMs = parseISO(receivedAt);
+        const deltaDays = diffDays(endMs, recMs);
+
+        if (recMs < endMs) {
+          const greenStart = recMs < startMs ? receivedAt : plannedStart;
+          return {
+            status: 'received_early',
+            plannedStart,
+            plannedEnd,
+            mainStart: greenStart,
+            mainEnd: receivedAt,
+            remainingStart: toISO(recMs + DAY_MS),
+            remainingEnd: plannedEnd,
+            delayStart: null,
+            delayEnd: null,
+            delayDays: 0,
+            earlyDays: diffDays(recMs, endMs),
+            deltaDays,
+            effectiveEnd: receivedAt,
+          };
+        }
+
+        if (recMs === endMs) {
+          return {
+            status: 'received_ontime',
+            plannedStart,
+            plannedEnd,
+            mainStart: plannedStart,
+            mainEnd: plannedEnd,
+            remainingStart: null,
+            remainingEnd: null,
+            delayStart: null,
+            delayEnd: null,
+            delayDays: 0,
+            earlyDays: 0,
+            deltaDays: 0,
+            effectiveEnd: receivedAt,
+          };
+        }
+
+        return {
+          status: 'received_late',
+          plannedStart,
+          plannedEnd,
+          mainStart: plannedStart,
+          mainEnd: plannedEnd,
+          remainingStart: null,
+          remainingEnd: null,
+          delayStart: toISO(endMs + DAY_MS),
+          delayEnd: receivedAt,
+          delayDays: diffDays(endMs, recMs),
+          earlyDays: 0,
+          deltaDays,
+          effectiveEnd: receivedAt,
+        };
+      }
+
+      if (del.received) {
+        return {
+          status: 'received_ontime',
+          plannedStart,
+          plannedEnd,
+          mainStart: plannedStart,
+          mainEnd: plannedEnd,
+          remainingStart: null,
+          remainingEnd: null,
+          delayStart: null,
+          delayEnd: null,
+          delayDays: 0,
+          earlyDays: 0,
+          deltaDays: 0,
+          effectiveEnd: plannedEnd,
+        };
+      }
+
+      if (todayMs > endMs) {
+        const delayDays = diffDays(endMs, todayMs);
+        return {
+          status: 'overdue_open',
+          plannedStart,
+          plannedEnd,
+          mainStart: plannedStart,
+          mainEnd: plannedEnd,
+          remainingStart: null,
+          remainingEnd: null,
+          delayStart: toISO(endMs + DAY_MS),
+          delayEnd: todayIso,
+          delayDays,
+          earlyDays: 0,
+          deltaDays: delayDays,
+          effectiveEnd: todayIso,
+        };
+      }
+
+      return {
+        status: 'normal',
+        plannedStart,
+        plannedEnd,
+        mainStart: plannedStart,
+        mainEnd: plannedEnd,
+        remainingStart: null,
+        remainingEnd: null,
+        delayStart: null,
+        delayEnd: null,
+        delayDays: 0,
+        earlyDays: 0,
+        deltaDays: null,
+        effectiveEnd: plannedEnd,
+      };
+    }
+
     function getPredecessorNode(predId, tasks = state.tasks, deliveries = state.deliveries) {
       const del = deliveries.find((d) => d.id === predId);
       if (del) {
@@ -2191,13 +2312,32 @@
 
       // 2. DELIVERIES TOP BAND
       const deliveryRowsHTML = state.deliveries.map((del) => {
-        const span = computeSpanPercent(del.start, del.end);
+        const layout = computeDeliveryBarLayout(del);
+        const hasDelaySegment = Boolean(layout.delayStart && layout.delayEnd && layout.delayDays > 0);
+        const hasRemainingSegment = Boolean(layout.remainingStart && layout.remainingEnd && layout.earlyDays > 0);
+        const hasTailSegment = hasDelaySegment || hasRemainingSegment;
+        const tailEndIso = hasDelaySegment
+          ? layout.delayEnd
+          : hasRemainingSegment
+            ? layout.remainingEnd
+            : layout.mainEnd;
+
+        const mainSpan = computeSpanPercent(layout.mainStart, layout.mainEnd);
+        const totalSpan = hasTailSegment
+          ? computeSpanPercent(layout.mainStart, tailEndIso)
+          : mainSpan;
+        const mainWidthInsidePct = hasTailSegment && totalSpan.widthPct > 0
+          ? (mainSpan.widthPct / totalSpan.widthPct) * 100
+          : 100;
+
         const rangeBarCls = del.received
           ? 'bg-emerald-500/35 border-emerald-400/70'
           : 'bg-rose-500/45 group-hover/del:bg-rose-500/65 border-rose-400/80';
         const labelCls = del.received
           ? 'text-emerald-300/85 line-through'
-          : 'text-rose-100 group-hover/del:text-white';
+          : layout.status === 'overdue_open'
+            ? 'text-rose-200 group-hover/del:text-white'
+            : 'text-rose-100 group-hover/del:text-white';
         const statusIcon = del.received
           ? `<svg class="w-3 h-3 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
           : `<svg class="w-3 h-3 text-rose-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>`;
@@ -2206,11 +2346,27 @@
           ? `<span class="inline-flex items-center rounded bg-sky-500/15 border border-sky-500/35 px-1 py-0 text-[9px] font-semibold text-sky-300" title="${depCount} tarefa(s) dependem desta entrega">🔗 ${depCount}</span>`
           : '';
 
+        let statusPill = '';
+        if (layout.status === 'received_early' && layout.earlyDays > 0) {
+          statusPill = `<span class="inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/10 px-1 py-0 text-[9px] font-semibold text-emerald-300 tabular-nums" title="Recebida ${layout.earlyDays}d antes do prazo">-${layout.earlyDays}d</span>`;
+        } else if (layout.status === 'received_late' && layout.delayDays > 0) {
+          statusPill = `<span class="inline-flex items-center rounded border border-rose-500/50 bg-rose-500/20 px-1 py-0 text-[9px] font-semibold text-rose-200 tabular-nums" title="Recebida com ${layout.delayDays}d de atraso">+${layout.delayDays}d</span>`;
+        } else if (layout.status === 'overdue_open' && layout.delayDays > 0) {
+          statusPill = `<span class="inline-flex items-center rounded border border-rose-500/60 bg-rose-500/25 px-1 py-0 text-[9px] font-semibold text-rose-100 tabular-nums" title="Entrega atrasada há ${layout.delayDays}d">⚠️ +${layout.delayDays}d</span>`;
+        }
+
+        const delTailCls = layout.status === 'received_late' ? 'bar-delay-late' : 'bar-delay-open';
+        const delTailHTML = hasDelaySegment
+          ? `<span class="h-4 flex-1 rounded-r flex items-center justify-center text-[9px] font-semibold text-rose-50 overflow-hidden ${delTailCls}">+${layout.delayDays}d</span>`
+          : hasRemainingSegment
+            ? `<span class="h-4 flex-1 rounded-r flex items-center justify-center text-[9px] font-medium text-slate-300/85 overflow-hidden bar-planned-remaining">-${layout.earlyDays}d</span>`
+            : '';
+
         return `
           <div class="relative h-7 flex items-center">
             <div
               class="group/del absolute inset-y-0 flex items-center z-20"
-              style="left:${span.leftPct}%; right: 0;"
+              style="left:${totalSpan.leftPct}%; right: 0;"
               onmouseenter="highlightDependencyArrows('${del.id}')"
               onmouseleave="clearDependencyHighlight()"
             >
@@ -2221,13 +2377,17 @@
                 onmousemove="moveTooltip(event)"
                 onmouseleave="hideTooltip()"
                 class="flex items-center cursor-pointer text-left focus:outline-none h-full"
-                style="width: calc(${(span.widthPct / (100 - span.leftPct)) * 100}%); min-width: 10px;"
-                aria-label="Entrega: ${escapeHTML(del.label)} (${formatBR(del.start)} a ${formatBR(del.end)})"
+                style="width: calc(${(totalSpan.widthPct / Math.max(0.1, 100 - totalSpan.leftPct)) * 100}%); min-width: 12px;"
+                aria-label="Entrega: ${escapeHTML(del.label)} (${formatBR(layout.plannedStart)} a ${formatBR(layout.plannedEnd)})"
               >
-                <span
-                  data-node-id="${del.id}"
-                  class="h-4 w-full rounded border shrink-0 transition-colors ${rangeBarCls}"
-                ></span>
+                <span data-node-id="${del.id}" class="h-4 w-full flex items-center shrink-0">
+                  <span
+                    ${hasRemainingSegment ? `data-node-effective-end="${del.id}"` : ''}
+                    class="h-4 ${hasTailSegment ? 'rounded-l' : 'rounded'} border shrink-0 transition-colors ${rangeBarCls}"
+                    style="width:${mainWidthInsidePct}%;"
+                  ></span>
+                  ${delTailHTML}
+                </span>
               </button>
               <button
                 type="button"
@@ -2239,13 +2399,14 @@
               >
                 ${statusIcon}
                 <span>${escapeHTML(del.label)}</span>
-                <span class="text-[10px] text-slate-400 tabular-nums">${formatBRShort(del.start)}–${formatBRShort(del.end)}</span>
+                <span class="text-[10px] text-slate-400 tabular-nums">${formatBRShort(layout.plannedStart)}–${formatBRShort(layout.plannedEnd)}</span>
+                ${statusPill}
                 ${depPill}
               </button>
               <button
                 type="button"
                 onclick="openEditDeliveryModal(event, '${del.id}')"
-                title="Editar datas da entrega"
+                title="Editar datas e recebimento da entrega"
                 aria-label="Editar entrega ${escapeHTML(del.label)}"
                 class="ml-1 opacity-60 hover:opacity-100 rounded p-0.5 text-slate-400 hover:text-rose-300 hover:bg-surface-800 transition-colors cursor-pointer"
               >
@@ -3758,32 +3919,35 @@
     function showDeliveryTooltip(ev, id) {
       const del = state.deliveries.find((d) => d.id === id);
       if (!del) return;
-      const pStart = isValidISO(del.plannedStart) ? del.plannedStart : del.start;
-      const pEnd = isValidISO(del.plannedEnd) ? del.plannedEnd : del.end;
-      const days = diffDays(parseISO(pStart), parseISO(pEnd)) + 1;
+      const layout = computeDeliveryBarLayout(del);
+      const days = diffDays(parseISO(layout.plannedStart), parseISO(layout.plannedEnd)) + 1;
       const depTasks = state.tasks.filter((t) => Array.isArray(t.predecessors) && t.predecessors.includes(del.id));
       const depInfo = depTasks.length > 0
         ? `<div class="pt-1 border-t border-slate-800/80 text-[11px] text-sky-300">🔗 Libera ${depTasks.length} ${depTasks.length === 1 ? 'tarefa' : 'tarefas'}: ${escapeHTML(depTasks.map((t) => truncate(t.title, 28)).join(', '))}</div>`
         : '';
 
-      const isOverdueOpen = !del.received && parseISO(TODAY_ISO) > parseISO(del.end);
-      const delDelta = del.received && isValidISO(del.receivedAt)
-        ? diffDays(parseISO(pEnd), parseISO(del.receivedAt))
+      const isOverdueOpen = layout.status === 'overdue_open';
+      const statusText = del.received
+        ? (layout.status === 'received_late'
+            ? `Recebida com atraso (+${layout.delayDays}d)`
+            : layout.status === 'received_early'
+              ? `Recebida adiantada (-${layout.earlyDays}d)`
+              : 'Recebida no prazo')
         : isOverdueOpen
-          ? diffDays(parseISO(pEnd), parseISO(TODAY_ISO))
-          : null;
+          ? `Em atraso (+${layout.delayDays}d)`
+          : 'Aguardando entrega';
 
       tooltipEl.innerHTML = `
         <div class="space-y-1">
           <div class="text-[10px] font-semibold uppercase tracking-wide text-rose-300">Entrega prevista</div>
           <p class="font-medium text-slate-100">${escapeHTML(del.label)}</p>
           <div class="text-[11px] text-slate-400 tabular-nums space-y-0.5">
-            <div>Planejado: <span class="text-slate-200">${formatBR(pStart)} → ${formatBR(pEnd)} (${days}d)</span></div>
-            ${del.received && isValidISO(del.receivedAt) ? `<div>Fechamento real: <span class="text-emerald-300 font-semibold">${formatBR(del.receivedAt)}</span></div>` : ''}
-            ${delDelta !== null ? `<div>Delta: ${formatDeltaBadge(delDelta, isOverdueOpen)}</div>` : ''}
+            <div>Planejado: <span class="text-slate-200 font-medium">${formatBR(layout.plannedStart)} → ${formatBR(layout.plannedEnd)} (${days}d)</span></div>
+            ${del.received && isValidISO(del.receivedAt) ? `<div>Recebido em: <span class="text-emerald-300 font-semibold">${formatBR(del.receivedAt)}</span></div>` : ''}
+            ${layout.deltaDays !== null ? `<div>Delta: ${formatDeltaBadge(layout.deltaDays, isOverdueOpen)}</div>` : ''}
           </div>
-          <div class="text-[11px] ${del.received ? 'text-emerald-400 font-semibold' : isOverdueOpen ? 'text-rose-300 font-semibold' : 'text-rose-300'}">
-            Status: ${del.received ? 'Recebida' : isOverdueOpen ? 'Em atraso' : 'Aguardando entrega'}
+          <div class="text-[11px] ${del.received ? (layout.status === 'received_late' ? 'text-rose-300 font-semibold' : 'text-emerald-400 font-semibold') : 'text-rose-300 font-semibold'}">
+            Status: ${statusText}
           </div>
           ${depInfo}
           <p class="text-[10px] text-slate-500">Clique para marcar como recebida · Lápis para alterar datas</p>
