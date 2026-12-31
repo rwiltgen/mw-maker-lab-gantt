@@ -114,6 +114,19 @@
       border-left: 0;
     }
 
+    /* Subtle gray planned-remaining segment when completed early */
+    .bar-planned-remaining {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(148, 163, 184, 0.22),
+        rgba(148, 163, 184, 0.22) 5px,
+        rgba(71, 85, 105, 0.14) 5px,
+        rgba(71, 85, 105, 0.14) 10px
+      );
+      border: 1px dashed rgba(148, 163, 184, 0.55);
+      border-left: 0;
+    }
+
     /* Dependency SVG arrows */
     .dep-arrow {
       fill: none;
@@ -458,6 +471,10 @@
           Concluída
         </span>
         <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bar-planned-remaining inline-block"></span>
+          Planejado restante / antecipação
+        </span>
+        <span class="inline-flex items-center gap-1.5">
           <span class="h-2.5 w-5 rounded-sm bg-rose-500/25 border border-rose-400/60 inline-block"></span>
           Entrega prevista
         </span>
@@ -471,7 +488,7 @@
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-2.5 w-5 rounded-sm bar-delay-open inline-block"></span>
-          Atraso
+          Atraso / estouro
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-3 w-0.5 bg-rose-500 inline-block"></span>
@@ -1300,11 +1317,15 @@
 
       if (typeof state !== 'undefined' && state) {
         for (const t of state.tasks || []) {
+          considerDate(t.plannedStart);
+          considerDate(t.plannedEnd);
           considerDate(t.start);
           considerDate(t.end);
           considerDate(t.completedAt);
         }
         for (const d of state.deliveries || []) {
+          considerDate(d.plannedStart);
+          considerDate(d.plannedEnd);
           considerDate(d.start);
           considerDate(d.end);
           considerDate(d.receivedAt);
@@ -1399,8 +1420,14 @@
 
     function cloneTask(t) {
       const done = parseBool(t.done);
+      const start = isValidISO(t.start) ? t.start : EXEC_START_ISO;
+      const end = isValidISO(t.end) ? t.end : start;
       return {
         ...t,
+        start,
+        end,
+        plannedStart: isValidISO(t.plannedStart) ? t.plannedStart : start,
+        plannedEnd: isValidISO(t.plannedEnd) ? t.plannedEnd : end,
         done,
         completedAt: done && isValidISO(t.completedAt) ? t.completedAt : null,
         predecessors: normalizePredecessors(t.predecessors, t.id),
@@ -1415,6 +1442,8 @@
         tasks: DEFAULT_TASKS.map(cloneTask),
         deliveries: DEFAULT_DELIVERIES.map((d) => ({
           ...d,
+          plannedStart: isValidISO(d.plannedStart) ? d.plannedStart : d.start,
+          plannedEnd: isValidISO(d.plannedEnd) ? d.plannedEnd : d.end,
           received: parseBool(d.received),
           receivedAt: parseBool(d.received) && isValidISO(d.receivedAt) ? d.receivedAt : null,
         })),
@@ -1436,12 +1465,18 @@
         const id = String(item.id || 't-' + Math.random().toString(36).slice(2, 8));
         const def = DEFAULT_TASK_MAP[id];
         const done = parseBool(item.done);
+        const start = isValidISO(item.start) ? item.start : (def?.start || EXEC_START_ISO);
+        const end = isValidISO(item.end) ? item.end : (def?.end || start);
+        const plannedStart = isValidISO(item.plannedStart) ? item.plannedStart : start;
+        const plannedEnd = isValidISO(item.plannedEnd) ? item.plannedEnd : end;
         return {
           id,
           category: CATEGORY_MAP[item.category] ? item.category : (def?.category || 'p1'),
           title: String(item.title || def?.title || 'Sem título'),
-          start: isValidISO(item.start) ? item.start : (def?.start || EXEC_START_ISO),
-          end: isValidISO(item.end) ? item.end : (def?.end || EXEC_START_ISO),
+          start,
+          end,
+          plannedStart,
+          plannedEnd,
           type: TYPE_LABELS[item.type] ? item.type : (def?.type || 'exec'),
           done,
           completedAt: done && isValidISO(item.completedAt) ? item.completedAt : null,
@@ -1483,12 +1518,16 @@
         ? parsed.deliveries.map((d) => {
             const item = d && typeof d === 'object' ? d : {};
             const received = parseBool(item.received);
+            const start = isValidISO(item.start) ? item.start : EXEC_START_ISO;
+            const end = isValidISO(item.end) ? item.end : start;
             return {
               ...item,
               id: normalizeDeliveryId(item.id),
               label: String(item.label || 'Entrega'),
-              start: isValidISO(item.start) ? item.start : EXEC_START_ISO,
-              end: isValidISO(item.end) ? item.end : EXEC_START_ISO,
+              start,
+              end,
+              plannedStart: isValidISO(item.plannedStart) ? item.plannedStart : start,
+              plannedEnd: isValidISO(item.plannedEnd) ? item.plannedEnd : end,
               received,
               receivedAt: received && isValidISO(item.receivedAt) ? item.receivedAt : null,
             };
@@ -1558,48 +1597,82 @@
 
     function computeTaskBarLayout(task) {
       const todayIso = TODAY_ISO;
-      const startMs = parseISO(task.start);
-      const endMs = parseISO(task.end);
+      const hasPreds = Array.isArray(task.predecessors) && task.predecessors.length > 0;
+      const plannedStart = isValidISO(task.plannedStart) ? task.plannedStart : task.start;
+      const plannedEnd = isValidISO(task.plannedEnd) ? task.plannedEnd : task.end;
+      // Active bar window: FS-shifted start/end if linked, otherwise immutable baseline
+      const baseStart = hasPreds ? task.start : plannedStart;
+      const baseEnd = hasPreds ? task.end : plannedEnd;
+
+      const startMs = parseISO(baseStart);
+      const endMs = parseISO(baseEnd);
+      const plannedEndMs = parseISO(plannedEnd);
       const todayMs = parseISO(todayIso);
       const completedAt = task.done && isValidISO(task.completedAt) ? task.completedAt : null;
 
       if (task.done && completedAt) {
         const compMs = parseISO(completedAt);
-        if (compMs < startMs) {
-          // Completed before planned start: compact completed bar on completedAt
+        const deltaDays = diffDays(plannedEndMs, compMs); // negative = early, 0 = on time, positive = late
+
+        if (compMs < endMs) {
+          // Completed EARLY: green segment up to completedAt + subtle gray remaining segment up to baseEnd
+          const greenStart = compMs < startMs ? completedAt : baseStart;
           return {
             status: 'done_early',
-            mainStart: completedAt,
+            plannedStart,
+            plannedEnd,
+            baseStart,
+            baseEnd,
+            mainStart: greenStart,
             mainEnd: completedAt,
+            remainingStart: toISO(compMs + DAY_MS),
+            remainingEnd: baseEnd,
             delayStart: null,
             delayEnd: null,
             delayDays: 0,
             earlyDays: diffDays(compMs, endMs),
+            deltaDays,
             effectiveEnd: completedAt,
           };
         }
-        if (compMs <= endMs) {
-          // Completed on time or early: cut main bar at completedAt
+
+        if (compMs === endMs) {
+          // Completed ON TIME: single green bar from baseStart to baseEnd
           return {
-            status: compMs < endMs ? 'done_early' : 'done_ontime',
-            mainStart: task.start,
-            mainEnd: completedAt,
+            status: 'done_ontime',
+            plannedStart,
+            plannedEnd,
+            baseStart,
+            baseEnd,
+            mainStart: baseStart,
+            mainEnd: baseEnd,
+            remainingStart: null,
+            remainingEnd: null,
             delayStart: null,
             delayEnd: null,
             delayDays: 0,
-            earlyDays: diffDays(compMs, endMs),
+            earlyDays: 0,
+            deltaDays,
             effectiveEnd: completedAt,
           };
         }
-        // Completed late: main bar up to planned end + red extension up to completedAt
+
+        // Completed LATE: green baseline segment up to baseEnd + red delay segment up to completedAt
         return {
           status: 'done_late',
-          mainStart: task.start,
-          mainEnd: task.end,
+          plannedStart,
+          plannedEnd,
+          baseStart,
+          baseEnd,
+          mainStart: baseStart,
+          mainEnd: baseEnd,
+          remainingStart: null,
+          remainingEnd: null,
           delayStart: toISO(endMs + DAY_MS),
           delayEnd: completedAt,
           delayDays: diffDays(endMs, compMs),
           earlyDays: 0,
+          deltaDays,
           effectiveEnd: completedAt,
         };
       }
@@ -1607,39 +1680,61 @@
       if (task.done) {
         return {
           status: 'done_ontime',
-          mainStart: task.start,
-          mainEnd: task.end,
+          plannedStart,
+          plannedEnd,
+          baseStart,
+          baseEnd,
+          mainStart: baseStart,
+          mainEnd: baseEnd,
+          remainingStart: null,
+          remainingEnd: null,
           delayStart: null,
           delayEnd: null,
           delayDays: 0,
           earlyDays: 0,
-          effectiveEnd: task.end,
+          deltaDays: 0,
+          effectiveEnd: baseEnd,
         };
       }
 
       if (todayMs > endMs) {
-        // Not completed and overdue: main bar up to planned end + red extension up to TODAY
+        // Open and OVERDUE: base bar up to baseEnd + red extension up to TODAY
+        const delayDays = diffDays(endMs, todayMs);
         return {
           status: 'overdue_open',
-          mainStart: task.start,
-          mainEnd: task.end,
+          plannedStart,
+          plannedEnd,
+          baseStart,
+          baseEnd,
+          mainStart: baseStart,
+          mainEnd: baseEnd,
+          remainingStart: null,
+          remainingEnd: null,
           delayStart: toISO(endMs + DAY_MS),
           delayEnd: todayIso,
-          delayDays: diffDays(endMs, todayMs),
+          delayDays,
           earlyDays: 0,
+          deltaDays: diffDays(plannedEndMs, todayMs),
           effectiveEnd: todayIso,
         };
       }
 
       return {
         status: 'normal',
-        mainStart: task.start,
-        mainEnd: task.end,
+        plannedStart,
+        plannedEnd,
+        baseStart,
+        baseEnd,
+        mainStart: baseStart,
+        mainEnd: baseEnd,
+        remainingStart: null,
+        remainingEnd: null,
         delayStart: null,
         delayEnd: null,
         delayDays: 0,
         earlyDays: 0,
-        effectiveEnd: task.end,
+        deltaDays: null,
+        effectiveEnd: baseEnd,
       };
     }
 
@@ -2244,11 +2339,19 @@
           }
 
           const hasDelaySegment = Boolean(layout.delayStart && layout.delayEnd && layout.delayDays > 0);
+          const hasRemainingSegment = Boolean(layout.remainingStart && layout.remainingEnd && layout.earlyDays > 0);
+          const hasTailSegment = hasDelaySegment || hasRemainingSegment;
+          const tailEndIso = hasDelaySegment
+            ? layout.delayEnd
+            : hasRemainingSegment
+              ? layout.remainingEnd
+              : layout.mainEnd;
+
           const mainSpan = computeSpanPercent(layout.mainStart, layout.mainEnd);
-          const totalSpan = hasDelaySegment
-            ? computeSpanPercent(layout.mainStart, layout.delayEnd)
+          const totalSpan = hasTailSegment
+            ? computeSpanPercent(layout.mainStart, tailEndIso)
             : mainSpan;
-          const mainWidthInsidePct = hasDelaySegment && totalSpan.widthPct > 0
+          const mainWidthInsidePct = hasTailSegment && totalSpan.widthPct > 0
             ? (mainSpan.widthPct / totalSpan.widthPct) * 100
             : 100;
 
@@ -2311,8 +2414,10 @@
           if (task.done && isValidISO(task.completedAt)) {
             if (layout.status === 'done_late') {
               statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0 text-[10px] font-medium text-rose-200 tabular-nums" title="Concluída com ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'} de atraso">✓ ${formatBRShort(task.completedAt)} (+${layout.delayDays}d)</span>`;
+            } else if (layout.status === 'done_early' && layout.earlyDays > 0) {
+              statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-300 tabular-nums" title="Concluída ${layout.earlyDays} ${layout.earlyDays === 1 ? 'dia' : 'dias'} antes do prazo (${formatBR(task.completedAt)})">✓ ${formatBRShort(task.completedAt)} (-${layout.earlyDays}d)</span>`;
             } else {
-              statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-300 tabular-nums" title="Concluída em ${formatBR(task.completedAt)}">✓ ${formatBRShort(task.completedAt)}</span>`;
+              statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-300 tabular-nums" title="Concluída no prazo em ${formatBR(task.completedAt)}">✓ ${formatBRShort(task.completedAt)} (0d)</span>`;
             }
           } else if (layout.status === 'overdue_open') {
             statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-rose-500/55 bg-rose-500/20 px-1.5 py-0 text-[10px] font-semibold text-rose-200 tabular-nums" title="Atrasada há ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'}">⚠️ +${layout.delayDays}d atraso</span>`;
@@ -2330,12 +2435,17 @@
             : '';
 
           const delaySegmentCls = layout.status === 'done_late' ? 'bar-delay-late' : 'bar-delay-open';
-          const delaySegmentHTML = hasDelaySegment
+          const tailSegmentHTML = hasDelaySegment
             ? `<span
                  class="h-full flex-1 rounded-r-md px-1.5 flex items-center justify-center text-[10px] font-semibold text-rose-50 whitespace-nowrap overflow-hidden ${delaySegmentCls}"
                  title="${layout.status === 'done_late' ? `Concluída com ${layout.delayDays}d de atraso (${formatBR(task.completedAt)})` : `Em atraso há ${layout.delayDays}d (até ${formatBR(TODAY_ISO)})`}"
                >+${layout.delayDays}d</span>`
-            : '';
+            : hasRemainingSegment
+              ? `<span
+                   class="h-full flex-1 rounded-r-md px-1.5 flex items-center justify-center text-[10px] font-medium text-slate-300/85 whitespace-nowrap overflow-hidden bar-planned-remaining"
+                   title="Planejado restante (antecipado ${layout.earlyDays}d · prazo original até ${formatBR(layout.plannedEnd)})"
+                 >-${layout.earlyDays}d</span>`
+              : '';
 
           bodyHTML += `
             <div
@@ -2389,14 +2499,15 @@
                   aria-label="${escapeHTML(task.title)} (${formatBR(task.start)} a ${formatBR(task.end)})"
                 >
                   <span
-                    class="h-full ${hasDelaySegment ? 'rounded-l-md' : 'rounded-md'} px-2 flex items-center gap-1.5 text-[11px] transition-all overflow-hidden shrink-0 ${barVisualCls}"
+                    ${hasRemainingSegment ? `data-node-effective-end="${task.id}"` : ''}
+                    class="h-full ${hasTailSegment ? 'rounded-l-md' : 'rounded-md'} px-2 flex items-center gap-1.5 text-[11px] transition-all overflow-hidden shrink-0 ${barVisualCls}"
                     style="width:${mainWidthInsidePct}%;"
                   >
                     ${task.done ? '<svg class="w-3.5 h-3.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>' : ''}
                     ${depStatus.hasPredecessors && !task.done ? `<span class="shrink-0 text-[10px] leading-none" aria-hidden="true">${depStatus.isWaitingDep ? '⏳' : '🔗'}</span>` : ''}
                     <span class="truncate">${escapeHTML(task.title)}</span>
                   </span>
-                  ${delaySegmentHTML}
+                  ${tailSegmentHTML}
                 </div>
               </div>
             </div>
@@ -2497,6 +2608,10 @@
       root.querySelectorAll('[data-node-id]').forEach((el) => {
         nodeMap.set(el.getAttribute('data-node-id'), el);
       });
+      const effectiveEndMap = new Map();
+      root.querySelectorAll('[data-node-effective-end]').forEach((el) => {
+        effectiveEndMap.set(el.getAttribute('data-node-effective-end'), el);
+      });
 
       const paths = [];
       const filteredTasks = getFilteredTasks();
@@ -2510,7 +2625,7 @@
         const dstY = dstRect.top - rootRect.top + dstRect.height / 2;
 
         for (const predId of task.predecessors) {
-          const srcEl = nodeMap.get(predId);
+          const srcEl = effectiveEndMap.get(predId) || nodeMap.get(predId);
           if (!srcEl) continue;
           const srcRect = srcEl.getBoundingClientRect();
           const srcX = srcRect.right - rootRect.left + 1;
@@ -2977,8 +3092,11 @@
         title,
         start,
         end,
+        plannedStart: start,
+        plannedEnd: end,
         type,
         done: false,
+        completedAt: null,
         custom: true,
         predecessors,
       });
@@ -3515,13 +3633,27 @@
       renderGantt();
     }
 
+    function formatDeltaBadge(deltaDays, isOpenOverdue = false) {
+      if (deltaDays === null || deltaDays === undefined) return '';
+      if (isOpenOverdue) {
+        return `<span class="text-rose-300 font-semibold">+${deltaDays}d em atraso (aberto)</span>`;
+      }
+      if (deltaDays < 0) {
+        return `<span class="text-emerald-300 font-semibold">${deltaDays}d adiantado</span>`;
+      }
+      if (deltaDays === 0) {
+        return `<span class="text-emerald-300 font-semibold">0d no prazo</span>`;
+      }
+      return `<span class="text-rose-300 font-semibold">+${deltaDays}d atrasado</span>`;
+    }
+
     function showTaskTooltip(ev, id) {
       const task = state.tasks.find((t) => t.id === id);
       if (!task) return;
       const cat = CATEGORY_MAP[task.category] || CATEGORIES[0];
-      const days = diffDays(parseISO(task.start), parseISO(task.end)) + 1;
       const depStatus = getTaskDependencyStatus(task);
       const layout = computeTaskBarLayout(task);
+      const plannedDays = diffDays(parseISO(layout.plannedStart), parseISO(layout.plannedEnd)) + 1;
 
       const metaBadges = [
         task.independentFromBench
@@ -3534,19 +3666,52 @@
           ? `<span class="inline-flex items-center rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">⏳ Aguardando dependência</span>`
           : '',
         layout.status === 'overdue_open'
-          ? `<span class="inline-flex items-center rounded border border-rose-500/55 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">⚠️ Atraso em aberto: ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'}</span>`
+          ? `<span class="inline-flex items-center rounded border border-rose-500/55 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">⚠️ +${layout.delayDays}d em atraso</span>`
           : '',
         layout.status === 'done_late'
-          ? `<span class="inline-flex items-center rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">Concluída com ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'} de atraso</span>`
+          ? `<span class="inline-flex items-center rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">+${layout.delayDays}d atrasado</span>`
           : '',
         layout.status === 'done_early' && layout.earlyDays > 0
-          ? `<span class="inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">Concluída ${layout.earlyDays} ${layout.earlyDays === 1 ? 'dia' : 'dias'} antes do prazo</span>`
+          ? `<span class="inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">-${layout.earlyDays}d adiantado</span>`
           : '',
       ].filter(Boolean).join('');
 
-      const completionLine = task.done && isValidISO(task.completedAt)
-        ? `<div class="text-[11px] text-emerald-300 tabular-nums">Concluída em: <strong>${formatBR(task.completedAt)}</strong></div>`
-        : '';
+      const deltaHTML = task.done && isValidISO(task.completedAt)
+        ? formatDeltaBadge(layout.deltaDays, false)
+        : layout.status === 'overdue_open'
+          ? formatDeltaBadge(layout.delayDays, true)
+          : '';
+
+      const scheduleDetails = `
+        <div class="pt-1 border-t border-slate-800 space-y-1 text-[11px] text-slate-400 tabular-nums">
+          <div class="flex items-center justify-between gap-2">
+            <span>Planejado:</span>
+            <span class="text-slate-200 font-medium">${formatBR(layout.plannedStart)} → ${formatBR(layout.plannedEnd)} (${plannedDays}d)</span>
+          </div>
+          ${layout.baseStart !== layout.plannedStart || layout.baseEnd !== layout.plannedEnd ? `
+            <div class="flex items-center justify-between gap-2">
+              <span>Agendado (FS):</span>
+              <span class="text-sky-300">${formatBR(layout.baseStart)} → ${formatBR(layout.baseEnd)}</span>
+            </div>
+          ` : ''}
+          ${task.done && isValidISO(task.completedAt) ? `
+            <div class="flex items-center justify-between gap-2">
+              <span>Fechamento real:</span>
+              <span class="text-emerald-300 font-semibold">${formatBR(task.completedAt)}</span>
+            </div>
+          ` : ''}
+          ${deltaHTML ? `
+            <div class="flex items-center justify-between gap-2">
+              <span>Delta:</span>
+              ${deltaHTML}
+            </div>
+          ` : ''}
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5">
+            <span class="text-slate-300 font-medium">${TYPE_LABELS[task.type]}</span>
+            <span class="${task.done ? 'text-emerald-400 font-semibold' : layout.status === 'overdue_open' ? 'text-rose-300 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : layout.status === 'overdue_open' ? 'Em atraso' : 'Pendente'}</span>
+          </div>
+        </div>
+      `;
 
       const predsBlock = depStatus.hasPredecessors
         ? `
@@ -3579,12 +3744,7 @@
           </div>
           <p class="font-medium text-slate-100 leading-snug">${escapeHTML(task.title)}</p>
           ${metaBadges ? `<div class="flex flex-wrap gap-1.5">${metaBadges}</div>` : ''}
-          <div class="pt-1 border-t border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-            <span class="tabular-nums">Previsto: ${formatBR(task.start)} → ${formatBR(task.end)} (${days} ${days === 1 ? 'dia' : 'dias'})</span>
-            <span class="text-slate-300 font-medium">${TYPE_LABELS[task.type]}</span>
-            <span class="${task.done ? 'text-emerald-400 font-semibold' : layout.status === 'overdue_open' ? 'text-rose-300 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : layout.status === 'overdue_open' ? 'Em atraso' : 'Pendente'}</span>
-          </div>
-          ${completionLine}
+          ${scheduleDetails}
           ${predsBlock}
           ${depBlock}
           <p class="text-[10px] text-slate-500">Clique para alternar status · Lápis para editar data de conclusão</p>
@@ -3598,26 +3758,33 @@
     function showDeliveryTooltip(ev, id) {
       const del = state.deliveries.find((d) => d.id === id);
       if (!del) return;
-      const days = diffDays(parseISO(del.start), parseISO(del.end)) + 1;
+      const pStart = isValidISO(del.plannedStart) ? del.plannedStart : del.start;
+      const pEnd = isValidISO(del.plannedEnd) ? del.plannedEnd : del.end;
+      const days = diffDays(parseISO(pStart), parseISO(pEnd)) + 1;
       const depTasks = state.tasks.filter((t) => Array.isArray(t.predecessors) && t.predecessors.includes(del.id));
       const depInfo = depTasks.length > 0
         ? `<div class="pt-1 border-t border-slate-800/80 text-[11px] text-sky-300">🔗 Libera ${depTasks.length} ${depTasks.length === 1 ? 'tarefa' : 'tarefas'}: ${escapeHTML(depTasks.map((t) => truncate(t.title, 28)).join(', '))}</div>`
         : '';
-      const receivedInfo = del.received && isValidISO(del.receivedAt)
-        ? `<div class="text-[11px] text-emerald-300 tabular-nums">Recebida em: <strong>${formatBR(del.receivedAt)}</strong></div>`
-        : '';
+
+      const isOverdueOpen = !del.received && parseISO(TODAY_ISO) > parseISO(del.end);
+      const delDelta = del.received && isValidISO(del.receivedAt)
+        ? diffDays(parseISO(pEnd), parseISO(del.receivedAt))
+        : isOverdueOpen
+          ? diffDays(parseISO(pEnd), parseISO(TODAY_ISO))
+          : null;
 
       tooltipEl.innerHTML = `
         <div class="space-y-1">
           <div class="text-[10px] font-semibold uppercase tracking-wide text-rose-300">Entrega prevista</div>
           <p class="font-medium text-slate-100">${escapeHTML(del.label)}</p>
-          <div class="text-[11px] text-slate-400 tabular-nums">
-            Janela: ${formatBR(del.start)} a ${formatBR(del.end)} (${days} ${days === 1 ? 'dia' : 'dias'})
+          <div class="text-[11px] text-slate-400 tabular-nums space-y-0.5">
+            <div>Planejado: <span class="text-slate-200">${formatBR(pStart)} → ${formatBR(pEnd)} (${days}d)</span></div>
+            ${del.received && isValidISO(del.receivedAt) ? `<div>Fechamento real: <span class="text-emerald-300 font-semibold">${formatBR(del.receivedAt)}</span></div>` : ''}
+            ${delDelta !== null ? `<div>Delta: ${formatDeltaBadge(delDelta, isOverdueOpen)}</div>` : ''}
           </div>
-          <div class="text-[11px] ${del.received ? 'text-emerald-400 font-semibold' : 'text-rose-300'}">
-            Status: ${del.received ? 'Recebida' : 'Aguardando entrega'}
+          <div class="text-[11px] ${del.received ? 'text-emerald-400 font-semibold' : isOverdueOpen ? 'text-rose-300 font-semibold' : 'text-rose-300'}">
+            Status: ${del.received ? 'Recebida' : isOverdueOpen ? 'Em atraso' : 'Aguardando entrega'}
           </div>
-          ${receivedInfo}
           ${depInfo}
           <p class="text-[10px] text-slate-500">Clique para marcar como recebida · Lápis para alterar datas</p>
         </div>
