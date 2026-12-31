@@ -96,6 +96,24 @@
       box-shadow: inset 0 0 0 1.5px rgba(251, 191, 36, 0.72), 0 0 0 1px rgba(245, 158, 11, 0.2);
     }
 
+    /* Red delay extension segment (late completion or overdue in progress) */
+    .bar-delay-late {
+      background: rgba(225, 29, 72, 0.78);
+      border: 1px solid rgba(251, 113, 133, 0.9);
+      border-left: 0;
+    }
+    .bar-delay-open {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(225, 29, 72, 0.82),
+        rgba(225, 29, 72, 0.82) 5px,
+        rgba(159, 18, 57, 0.82) 5px,
+        rgba(159, 18, 57, 0.82) 10px
+      );
+      border: 1px solid rgba(251, 113, 133, 0.95);
+      border-left: 0;
+    }
+
     /* Dependency SVG arrows */
     .dep-arrow {
       fill: none;
@@ -173,11 +191,11 @@
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
               MW Maker Lab &amp; Projetos
             </h1>
-            <span class="inline-flex items-center rounded-md bg-slate-800/90 px-2.5 py-0.5 text-xs font-medium text-slate-300 border border-slate-700/80">
+            <span id="header-window-badge" class="inline-flex items-center rounded-md bg-slate-800/90 px-2.5 py-0.5 text-xs font-medium text-slate-300 border border-slate-700/80 tabular-nums">
               26/12/2026 — 14/02/2027
             </span>
           </div>
-          <p class="text-sm text-slate-400">
+          <p id="header-window-subtitle" class="text-sm text-slate-400">
             Cronograma Gantt e checklist operacional · 51 dias de janela · Salvamento automático local
           </p>
         </div>
@@ -187,7 +205,7 @@
           <div class="flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs">
             <span class="h-2 w-2 rounded-full bg-rose-400 shrink-0"></span>
             <span class="text-rose-200 font-medium">Hoje:</span>
-            <span class="text-rose-100 font-semibold tabular-nums">Sáb, 26/12/2026</span>
+            <span id="header-today-text" class="text-rose-100 font-semibold tabular-nums">—</span>
           </div>
           <div class="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-xs">
             <span class="h-2 w-2 rounded-full bg-emerald-400 shrink-0"></span>
@@ -277,6 +295,20 @@
             </svg>
             Exportar JSON
           </button>
+
+          <button
+            id="btn-import-json"
+            type="button"
+            onclick="triggerImportJSON()"
+            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-surface-850 hover:bg-surface-800 text-slate-200 font-medium px-3 py-1.5 text-xs transition-colors"
+            title="Importar cronograma de arquivo JSON"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+            </svg>
+            Importar JSON
+          </button>
+          <input id="input-import-json" type="file" accept="application/json,.json" class="hidden" onchange="handleImportJSONFile(event)" />
 
           <button
             id="btn-reset-modal"
@@ -438,8 +470,12 @@
           Aguardando dep.
         </span>
         <span class="inline-flex items-center gap-1.5">
+          <span class="h-2.5 w-5 rounded-sm bar-delay-open inline-block"></span>
+          Atraso
+        </span>
+        <span class="inline-flex items-center gap-1.5">
           <span class="h-3 w-0.5 bg-rose-500 inline-block"></span>
-          Hoje (26/12)
+          <span id="legend-today-text">Hoje</span>
         </span>
         <span class="inline-flex items-center gap-1.5">
           <span class="h-3 w-0.5 bg-emerald-400 inline-block"></span>
@@ -457,7 +493,13 @@
       </div>
       <div class="px-4 py-2.5 border-t border-slate-800/80 bg-surface-950/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
         <span>Clique na tarefa, no checkbox ou na barra do Gantt para marcar como concluída. Clique nos marcadores de entrega para marcar como recebida.</span>
-        <span class="tabular-nums">Chave localStorage: <code class="text-slate-400">mw_maker_lab_gantt_v2</code></span>
+        <span class="flex flex-wrap items-center gap-3 tabular-nums">
+          <span id="stat-last-saved" class="inline-flex items-center gap-1.5 text-emerald-400/90">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            <span>Salvo localmente</span>
+          </span>
+          <span>Chave: <code class="text-slate-400">mw_maker_lab_gantt_v2</code></span>
+        </span>
       </div>
     </main>
 
@@ -670,6 +712,27 @@
           </div>
         </div>
 
+        <!-- Completion Status & Date (Edit Task Modal) -->
+        <div class="rounded-lg border border-slate-800/90 bg-surface-950/65 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer select-none">
+            <input
+              id="edit-done"
+              type="checkbox"
+              onchange="handleEditDoneToggle()"
+              class="rounded border-slate-600 bg-surface-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
+            />
+            <span>Tarefa concluída</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <label for="edit-completed-at" class="text-xs text-slate-400 whitespace-nowrap">Data de conclusão:</label>
+            <input
+              id="edit-completed-at"
+              type="date"
+              class="rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            />
+          </div>
+        </div>
+
         <!-- Predecessors Multi-Select (Edit Modal) -->
         <div class="rounded-lg border border-slate-800/90 bg-surface-950/65 p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -777,6 +840,25 @@
             />
           </div>
         </div>
+        <div class="rounded-lg border border-slate-800/90 bg-surface-950/65 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer select-none">
+            <input
+              id="edit-del-received"
+              type="checkbox"
+              onchange="handleEditDeliveryReceivedToggle()"
+              class="rounded border-slate-600 bg-surface-950 text-emerald-500 focus:ring-emerald-500 cursor-pointer"
+            />
+            <span>Entrega recebida</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <label for="edit-del-received-at" class="text-xs text-slate-400 whitespace-nowrap">Recebida em:</label>
+            <input
+              id="edit-del-received-at"
+              type="date"
+              class="rounded-lg border border-slate-700/90 bg-surface-950 px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            />
+          </div>
+        </div>
         <p id="edit-del-dependents-info" class="hidden rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"></p>
         <p id="edit-del-error" class="hidden text-xs text-rose-400 font-medium"></p>
 
@@ -852,10 +934,33 @@
     const STORAGE_KEY = 'mw_maker_lab_gantt_v2';
     const DAY_MS = 86400000;
 
-    const WINDOW_START = '2026-12-26';
-    const WINDOW_END = '2027-02-14';
-    const TODAY_ISO = '2026-12-26';
+    const BASE_WINDOW_START = '2026-12-26';
+    const BASE_WINDOW_END = '2027-02-14';
     const EXEC_START_ISO = '2026-12-28';
+
+    function getTodayISO() {
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Sao_Paulo',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).formatToParts(new Date());
+        const y = parts.find((p) => p.type === 'year')?.value;
+        const m = parts.find((p) => p.type === 'month')?.value;
+        const d = parts.find((p) => p.type === 'day')?.value;
+        if (y && m && d) return `${y}-${m}-${d}`;
+      } catch {}
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    let TODAY_ISO = getTodayISO();
+    let WINDOW_START = BASE_WINDOW_START;
+    let WINDOW_END = BASE_WINDOW_END;
 
     const CATEGORIES = [
       {
@@ -1152,66 +1257,120 @@
 
     const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     const WEEKDAY_SHORT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    const WEEKDAY_ABBR = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-    const WINDOW_START_MS = parseISO(WINDOW_START);
-    const WINDOW_END_MS = parseISO(WINDOW_END);
-    const TOTAL_DAYS = diffDays(WINDOW_START_MS, WINDOW_END_MS) + 1; // 51 days
+    function isValidISO(val) {
+      return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val);
+    }
 
-    const ALL_DAYS = Array.from({ length: TOTAL_DAYS }, (_, idx) => {
-      const ms = WINDOW_START_MS + idx * DAY_MS;
-      const dt = new Date(ms);
-      const dow = dt.getUTCDay();
-      const iso = toISO(ms);
-      return {
-        idx,
-        ms,
-        iso,
-        day: dt.getUTCDate(),
-        month: dt.getUTCMonth(),
-        year: dt.getUTCFullYear(),
-        dow,
-        isWeekend: dow === 0 || dow === 6,
-        isToday: iso === TODAY_ISO,
-        isExecStart: iso === EXEC_START_ISO,
+    function parseBool(val) {
+      return val === true || val === 'true' || val === 1;
+    }
+
+    function formatBRWithWeekday(iso) {
+      if (!isValidISO(iso)) return '—';
+      const dt = new Date(parseISO(iso));
+      return `${WEEKDAY_ABBR[dt.getUTCDay()]}, ${formatBR(iso)}`;
+    }
+
+    let WINDOW_START_MS = parseISO(WINDOW_START);
+    let WINDOW_END_MS = parseISO(WINDOW_END);
+    let TOTAL_DAYS = diffDays(WINDOW_START_MS, WINDOW_END_MS) + 1;
+    let ALL_DAYS = [];
+    let MONTH_GROUPS = [];
+    let WEEK_GROUPS = [];
+    let TODAY_IDX = 0;
+    let EXEC_START_IDX = 0;
+
+    function rebuildTimeline() {
+      TODAY_ISO = getTodayISO();
+      let minMs = parseISO(BASE_WINDOW_START);
+      let maxMs = parseISO(BASE_WINDOW_END);
+
+      const todayMs = parseISO(TODAY_ISO);
+      if (todayMs < minMs) minMs = todayMs;
+      if (todayMs > maxMs) maxMs = todayMs + 3 * DAY_MS;
+
+      const considerDate = (iso) => {
+        if (!isValidISO(iso)) return;
+        const ms = parseISO(iso);
+        if (ms < minMs) minMs = ms;
+        if (ms > maxMs) maxMs = ms;
       };
-    });
 
-    // Build month groups for Daily header
-    const MONTH_GROUPS = [];
-    for (const d of ALL_DAYS) {
-      const key = `${d.year}-${d.month}`;
-      const last = MONTH_GROUPS[MONTH_GROUPS.length - 1];
-      if (last && last.key === key) {
-        last.count += 1;
-      } else {
-        MONTH_GROUPS.push({
-          key,
-          label: `${MONTH_NAMES[d.month]} ${d.year}`,
-          count: 1,
-        });
+      if (typeof state !== 'undefined' && state) {
+        for (const t of state.tasks || []) {
+          considerDate(t.start);
+          considerDate(t.end);
+          considerDate(t.completedAt);
+        }
+        for (const d of state.deliveries || []) {
+          considerDate(d.start);
+          considerDate(d.end);
+          considerDate(d.receivedAt);
+        }
       }
-    }
 
-    // Build week groups for Weekly view (starting Sat 26/12-Sun 27/12, then Mon-Sun blocks)
-    const WEEK_GROUPS = [];
-    for (const d of ALL_DAYS) {
-      const last = WEEK_GROUPS[WEEK_GROUPS.length - 1];
-      if (!last || d.dow === 1) {
-        WEEK_GROUPS.push({
-          startIdx: d.idx,
-          startIso: d.iso,
-          endIso: d.iso,
-          count: 1,
-          weekNum: WEEK_GROUPS.length,
-        });
-      } else {
-        last.endIso = d.iso;
-        last.count += 1;
+      WINDOW_START_MS = minMs;
+      WINDOW_END_MS = maxMs;
+      WINDOW_START = toISO(WINDOW_START_MS);
+      WINDOW_END = toISO(WINDOW_END_MS);
+      TOTAL_DAYS = Math.max(1, diffDays(WINDOW_START_MS, WINDOW_END_MS) + 1);
+
+      ALL_DAYS = Array.from({ length: TOTAL_DAYS }, (_, idx) => {
+        const ms = WINDOW_START_MS + idx * DAY_MS;
+        const dt = new Date(ms);
+        const dow = dt.getUTCDay();
+        const iso = toISO(ms);
+        return {
+          idx,
+          ms,
+          iso,
+          day: dt.getUTCDate(),
+          month: dt.getUTCMonth(),
+          year: dt.getUTCFullYear(),
+          dow,
+          isWeekend: dow === 0 || dow === 6,
+          isToday: iso === TODAY_ISO,
+          isExecStart: iso === EXEC_START_ISO,
+        };
+      });
+
+      MONTH_GROUPS = [];
+      for (const d of ALL_DAYS) {
+        const key = `${d.year}-${d.month}`;
+        const last = MONTH_GROUPS[MONTH_GROUPS.length - 1];
+        if (last && last.key === key) {
+          last.count += 1;
+        } else {
+          MONTH_GROUPS.push({
+            key,
+            label: `${MONTH_NAMES[d.month]} ${d.year}`,
+            count: 1,
+          });
+        }
       }
-    }
 
-    const TODAY_IDX = diffDays(WINDOW_START_MS, parseISO(TODAY_ISO));
-    const EXEC_START_IDX = diffDays(WINDOW_START_MS, parseISO(EXEC_START_ISO));
+      WEEK_GROUPS = [];
+      for (const d of ALL_DAYS) {
+        const last = WEEK_GROUPS[WEEK_GROUPS.length - 1];
+        if (!last || d.dow === 1) {
+          WEEK_GROUPS.push({
+            startIdx: d.idx,
+            startIso: d.iso,
+            endIso: d.iso,
+            count: 1,
+            weekNum: WEEK_GROUPS.length,
+          });
+        } else {
+          last.endIso = d.iso;
+          last.count += 1;
+        }
+      }
+
+      TODAY_IDX = diffDays(WINDOW_START_MS, todayMs);
+      EXEC_START_IDX = diffDays(WINDOW_START_MS, parseISO(EXEC_START_ISO));
+    }
 
     // =========================================================================
     // STATE MANAGEMENT & PERSISTENCE
@@ -1239,8 +1398,11 @@
     }
 
     function cloneTask(t) {
+      const done = parseBool(t.done);
       return {
         ...t,
+        done,
+        completedAt: done && isValidISO(t.completedAt) ? t.completedAt : null,
         predecessors: normalizePredecessors(t.predecessors, t.id),
         details: Array.isArray(t.details) ? t.details.map((d) => ({ ...d })) : undefined,
       };
@@ -1251,10 +1413,114 @@
         version: 2,
         migratedDefaults: DEFAULT_TASKS.map((t) => t.id),
         tasks: DEFAULT_TASKS.map(cloneTask),
-        deliveries: DEFAULT_DELIVERIES.map((d) => ({ ...d })),
-        backlog: DEFAULT_BACKLOG.map((b) => ({ ...b })),
+        deliveries: DEFAULT_DELIVERIES.map((d) => ({
+          ...d,
+          received: parseBool(d.received),
+          receivedAt: parseBool(d.received) && isValidISO(d.receivedAt) ? d.receivedAt : null,
+        })),
+        backlog: DEFAULT_BACKLOG.map((b) => ({ ...b, done: parseBool(b.done) })),
         viewMode: 'daily',
         categoryFilter: 'all',
+        lastSavedAt: null,
+      };
+    }
+
+    function sanitizeLoadedState(parsed) {
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.tasks)) {
+        return null;
+      }
+      const defaults = cloneDefaults();
+
+      const loadedTasks = parsed.tasks.map((t) => {
+        const item = t && typeof t === 'object' ? t : {};
+        const id = String(item.id || 't-' + Math.random().toString(36).slice(2, 8));
+        const def = DEFAULT_TASK_MAP[id];
+        const done = parseBool(item.done);
+        return {
+          id,
+          category: CATEGORY_MAP[item.category] ? item.category : (def?.category || 'p1'),
+          title: String(item.title || def?.title || 'Sem título'),
+          start: isValidISO(item.start) ? item.start : (def?.start || EXEC_START_ISO),
+          end: isValidISO(item.end) ? item.end : (def?.end || EXEC_START_ISO),
+          type: TYPE_LABELS[item.type] ? item.type : (def?.type || 'exec'),
+          done,
+          completedAt: done && isValidISO(item.completedAt) ? item.completedAt : null,
+          custom: parseBool(item.custom),
+          predecessors: normalizePredecessors(item.predecessors, id),
+          independentFromBench: parseBool(item.independentFromBench ?? def?.independentFromBench),
+          priorityTag: item.priorityTag || def?.priorityTag || '',
+          dependency: item.dependency || def?.dependency || '',
+          details: Array.isArray(item.details)
+            ? item.details
+            : Array.isArray(def?.details)
+              ? def.details.map((d) => ({ ...d }))
+              : undefined,
+        };
+      });
+
+      const migratedDefaults = Array.isArray(parsed.migratedDefaults)
+        ? [...parsed.migratedDefaults]
+        : [];
+
+      // Auto-inject newly introduced default tasks once for existing v2 localStorage users
+      for (const defTask of DEFAULT_TASKS) {
+        if (defTask.addedInPatch && !migratedDefaults.includes(defTask.id)) {
+          if (!loadedTasks.some((t) => t.id === defTask.id)) {
+            const insertBeforeIdx = loadedTasks.findIndex((t) => t.id === 't8');
+            if (insertBeforeIdx >= 0 && defTask.category === 'p2') {
+              loadedTasks.splice(insertBeforeIdx, 0, cloneTask(defTask));
+            } else {
+              loadedTasks.push(cloneTask(defTask));
+            }
+          }
+        }
+        if (!migratedDefaults.includes(defTask.id)) {
+          migratedDefaults.push(defTask.id);
+        }
+      }
+
+      const loadedDeliveries = Array.isArray(parsed.deliveries) && parsed.deliveries.length > 0
+        ? parsed.deliveries.map((d) => {
+            const item = d && typeof d === 'object' ? d : {};
+            const received = parseBool(item.received);
+            return {
+              ...item,
+              id: normalizeDeliveryId(item.id),
+              label: String(item.label || 'Entrega'),
+              start: isValidISO(item.start) ? item.start : EXEC_START_ISO,
+              end: isValidISO(item.end) ? item.end : EXEC_START_ISO,
+              received,
+              receivedAt: received && isValidISO(item.receivedAt) ? item.receivedAt : null,
+            };
+          })
+        : defaults.deliveries;
+
+      return {
+        version: 2,
+        migratedDefaults,
+        tasks: loadedTasks,
+        deliveries: loadedDeliveries,
+        backlog: Array.isArray(parsed.backlog)
+          ? parsed.backlog.map((b) => {
+              const item = b && typeof b === 'object' ? b : {};
+              return {
+                id: String(item.id || 'b-' + Math.random().toString(36).slice(2, 8)),
+                status: String(item.status || 'backlog / futuro'),
+                title: String(item.title || 'Sem título'),
+                context: String(item.context || ''),
+                scope: String(item.scope || ''),
+                notes: String(item.notes || ''),
+                date: null,
+                done: parseBool(item.done),
+                custom: parseBool(item.custom),
+              };
+            })
+          : defaults.backlog,
+        viewMode: parsed.viewMode === 'weekly' ? 'weekly' : 'daily',
+        categoryFilter: parsed.categoryFilter === 'all' || CATEGORY_MAP[parsed.categoryFilter]
+          ? parsed.categoryFilter
+          : 'all',
+        lastSavedAt: typeof parsed.lastSavedAt === 'string' ? parsed.lastSavedAt : null,
       };
     }
 
@@ -1263,88 +1529,10 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return cloneDefaults();
         const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.tasks)) return cloneDefaults();
-        const defaults = cloneDefaults();
-
-        const loadedTasks = parsed.tasks.map((t) => {
-          const id = String(t.id || 't-' + Math.random().toString(36).slice(2, 8));
-          const def = DEFAULT_TASK_MAP[id];
-          return {
-            id,
-            category: CATEGORY_MAP[t.category] ? t.category : 'p1',
-            title: String(t.title || 'Sem título'),
-            start: /^\d{4}-\d{2}-\d{2}$/.test(t.start) ? t.start : EXEC_START_ISO,
-            end: /^\d{4}-\d{2}-\d{2}$/.test(t.end) ? t.end : EXEC_START_ISO,
-            type: TYPE_LABELS[t.type] ? t.type : 'exec',
-            done: Boolean(t.done),
-            custom: Boolean(t.custom),
-            predecessors: normalizePredecessors(t.predecessors, id),
-            independentFromBench: Boolean(t.independentFromBench ?? def?.independentFromBench),
-            priorityTag: t.priorityTag || def?.priorityTag || '',
-            dependency: t.dependency || def?.dependency || '',
-            details: Array.isArray(t.details)
-              ? t.details
-              : Array.isArray(def?.details)
-                ? def.details.map((d) => ({ ...d }))
-                : undefined,
-          };
-        });
-
-        const migratedDefaults = Array.isArray(parsed.migratedDefaults)
-          ? [...parsed.migratedDefaults]
-          : [];
-
-        // Auto-inject newly introduced default tasks once for existing v2 localStorage users
-        for (const defTask of DEFAULT_TASKS) {
-          if (defTask.addedInPatch && !migratedDefaults.includes(defTask.id)) {
-            if (!loadedTasks.some((t) => t.id === defTask.id)) {
-              const insertBeforeIdx = loadedTasks.findIndex((t) => t.id === 't8');
-              if (insertBeforeIdx >= 0 && defTask.category === 'p2') {
-                loadedTasks.splice(insertBeforeIdx, 0, cloneTask(defTask));
-              } else {
-                loadedTasks.push(cloneTask(defTask));
-              }
-            }
-          }
-          if (!migratedDefaults.includes(defTask.id)) {
-            migratedDefaults.push(defTask.id);
-          }
-        }
-
-        const loadedDeliveries = Array.isArray(parsed.deliveries) && parsed.deliveries.length > 0
-          ? parsed.deliveries.map((d) => ({
-              ...d,
-              id: normalizeDeliveryId(d.id),
-              start: /^\d{4}-\d{2}-\d{2}$/.test(d.start) ? d.start : EXEC_START_ISO,
-              end: /^\d{4}-\d{2}-\d{2}$/.test(d.end) ? d.end : EXEC_START_ISO,
-              received: Boolean(d.received),
-            }))
-          : defaults.deliveries;
-
-        return {
-          version: 2,
-          migratedDefaults,
-          tasks: loadedTasks,
-          deliveries: loadedDeliveries,
-          backlog: Array.isArray(parsed.backlog)
-            ? parsed.backlog.map((b) => ({
-                id: String(b.id || 'b-' + Math.random().toString(36).slice(2, 8)),
-                status: String(b.status || 'backlog / futuro'),
-                title: String(b.title || 'Sem título'),
-                context: String(b.context || ''),
-                scope: String(b.scope || ''),
-                notes: String(b.notes || ''),
-                date: null,
-                done: Boolean(b.done),
-                custom: Boolean(b.custom),
-              }))
-            : defaults.backlog,
-          viewMode: parsed.viewMode === 'weekly' ? 'weekly' : 'daily',
-          categoryFilter: parsed.categoryFilter === 'all' || CATEGORY_MAP[parsed.categoryFilter]
-            ? parsed.categoryFilter
-            : 'all',
-        };
-      } catch {
+        const sanitized = sanitizeLoadedState(parsed);
+        return sanitized || cloneDefaults();
+      } catch (err) {
+        console.error('Erro ao ler estado salvo em localStorage:', err);
         return cloneDefaults();
       }
     }
@@ -1352,8 +1540,109 @@
     let state = loadState();
 
     // =========================================================================
-    // DEPENDENCY ENGINE (Finish-to-Start / FS + Cascade + Cycle Detection)
+    // EFFECTIVE END DATE & DEPENDENCY ENGINE (FS + Cascade + Cycle Detection)
     // =========================================================================
+    function getEffectiveEndIso(item, kind = 'task') {
+      const todayIso = getTodayISO();
+      if (kind === 'delivery') {
+        if (item.received) {
+          return isValidISO(item.receivedAt) ? item.receivedAt : item.end;
+        }
+        return parseISO(todayIso) > parseISO(item.end) ? todayIso : item.end;
+      }
+      if (item.done) {
+        return isValidISO(item.completedAt) ? item.completedAt : item.end;
+      }
+      return parseISO(todayIso) > parseISO(item.end) ? todayIso : item.end;
+    }
+
+    function computeTaskBarLayout(task) {
+      const todayIso = TODAY_ISO;
+      const startMs = parseISO(task.start);
+      const endMs = parseISO(task.end);
+      const todayMs = parseISO(todayIso);
+      const completedAt = task.done && isValidISO(task.completedAt) ? task.completedAt : null;
+
+      if (task.done && completedAt) {
+        const compMs = parseISO(completedAt);
+        if (compMs < startMs) {
+          // Completed before planned start: compact completed bar on completedAt
+          return {
+            status: 'done_early',
+            mainStart: completedAt,
+            mainEnd: completedAt,
+            delayStart: null,
+            delayEnd: null,
+            delayDays: 0,
+            earlyDays: diffDays(compMs, endMs),
+            effectiveEnd: completedAt,
+          };
+        }
+        if (compMs <= endMs) {
+          // Completed on time or early: cut main bar at completedAt
+          return {
+            status: compMs < endMs ? 'done_early' : 'done_ontime',
+            mainStart: task.start,
+            mainEnd: completedAt,
+            delayStart: null,
+            delayEnd: null,
+            delayDays: 0,
+            earlyDays: diffDays(compMs, endMs),
+            effectiveEnd: completedAt,
+          };
+        }
+        // Completed late: main bar up to planned end + red extension up to completedAt
+        return {
+          status: 'done_late',
+          mainStart: task.start,
+          mainEnd: task.end,
+          delayStart: toISO(endMs + DAY_MS),
+          delayEnd: completedAt,
+          delayDays: diffDays(endMs, compMs),
+          earlyDays: 0,
+          effectiveEnd: completedAt,
+        };
+      }
+
+      if (task.done) {
+        return {
+          status: 'done_ontime',
+          mainStart: task.start,
+          mainEnd: task.end,
+          delayStart: null,
+          delayEnd: null,
+          delayDays: 0,
+          earlyDays: 0,
+          effectiveEnd: task.end,
+        };
+      }
+
+      if (todayMs > endMs) {
+        // Not completed and overdue: main bar up to planned end + red extension up to TODAY
+        return {
+          status: 'overdue_open',
+          mainStart: task.start,
+          mainEnd: task.end,
+          delayStart: toISO(endMs + DAY_MS),
+          delayEnd: todayIso,
+          delayDays: diffDays(endMs, todayMs),
+          earlyDays: 0,
+          effectiveEnd: todayIso,
+        };
+      }
+
+      return {
+        status: 'normal',
+        mainStart: task.start,
+        mainEnd: task.end,
+        delayStart: null,
+        delayEnd: null,
+        delayDays: 0,
+        earlyDays: 0,
+        effectiveEnd: task.end,
+      };
+    }
+
     function getPredecessorNode(predId, tasks = state.tasks, deliveries = state.deliveries) {
       const del = deliveries.find((d) => d.id === predId);
       if (del) {
@@ -1362,7 +1651,9 @@
           kind: 'delivery',
           label: del.label,
           start: del.start,
-          end: del.end,
+          plannedEnd: del.end,
+          end: getEffectiveEndIso(del, 'delivery'),
+          receivedAt: del.receivedAt || null,
           done: Boolean(del.received),
         };
       }
@@ -1373,7 +1664,9 @@
           kind: 'task',
           label: task.title,
           start: task.start,
-          end: task.end,
+          plannedEnd: task.end,
+          end: getEffectiveEndIso(task, 'task'),
+          completedAt: task.completedAt || null,
           done: Boolean(task.done),
         };
       }
@@ -1514,14 +1807,55 @@
     }
 
     recalculateDependencies();
+    rebuildTimeline();
+
+    function updateLastSavedIndicator() {
+      const el = document.getElementById('stat-last-saved');
+      if (!el) return;
+      if (!state.lastSavedAt) {
+        el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-slate-500"></span><span>Estado inicial (local)</span>`;
+        return;
+      }
+      try {
+        const dt = new Date(state.lastSavedAt);
+        const timeStr = new Intl.DateTimeFormat('pt-BR', {
+          timeZone: 'America/Sao_Paulo',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }).format(dt);
+        el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span><span>Salvo às ${timeStr}</span>`;
+      } catch {
+        el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span><span>Salvo localmente</span>`;
+      }
+    }
 
     function saveState() {
       try {
+        state.lastSavedAt = new Date().toISOString();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateLastSavedIndicator();
+        return true;
       } catch {
         showToast('Não foi possível salvar no armazenamento local.', 'error');
+        return false;
       }
     }
+
+    // Sync across open tabs without overwriting newer saved state
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === STORAGE_KEY && ev.newValue) {
+        try {
+          const parsed = JSON.parse(ev.newValue);
+          const synced = sanitizeLoadedState(parsed);
+          if (synced) {
+            state = synced;
+            recalculateDependencies();
+            renderAll();
+          }
+        } catch {}
+      }
+    });
 
     // =========================================================================
     // GEOMETRY HELPERS
@@ -1549,6 +1883,7 @@
     // RENDERING
     // =========================================================================
     function renderAll() {
+      rebuildTimeline();
       renderStats();
       renderFilters();
       renderViewToggle();
@@ -1558,6 +1893,7 @@
       if (editingTaskId) {
         renderPredecessorPicker('edit');
       }
+      updateLastSavedIndicator();
     }
 
     function renderStats() {
@@ -1573,6 +1909,15 @@
       document.getElementById('stat-visible-text').textContent = `${visibleCount} ${visibleCount === 1 ? 'tarefa' : 'tarefas'}`;
       document.getElementById('stat-backlog-text').textContent = `${backlogTotal} ${backlogTotal === 1 ? 'item' : 'itens'}`;
       document.getElementById('stat-progress-bar').style.width = `${pct}%`;
+
+      const winBadge = document.getElementById('header-window-badge');
+      if (winBadge) winBadge.textContent = `${formatBR(WINDOW_START)} — ${formatBR(WINDOW_END)}`;
+      const winSub = document.getElementById('header-window-subtitle');
+      if (winSub) winSub.textContent = `Cronograma Gantt e checklist operacional · ${TOTAL_DAYS} dias de janela · Salvamento automático local`;
+      const todayEl = document.getElementById('header-today-text');
+      if (todayEl) todayEl.textContent = formatBRWithWeekday(TODAY_ISO);
+      const legendTodayEl = document.getElementById('legend-today-text');
+      if (legendTodayEl) legendTodayEl.textContent = `Hoje (${formatBRShort(TODAY_ISO)})`;
     }
 
     function renderFilters() {
@@ -1739,9 +2084,9 @@
 
         scaleHeaderHTML = `
           <div class="flex flex-wrap border-b border-slate-800/70 px-2 py-1.5 text-[10px] font-medium text-slate-400 justify-between gap-2">
-            <span>Dezembro 2026 — Fevereiro 2027 · Escala Semanal</span>
+            <span>${formatBR(WINDOW_START)} — ${formatBR(WINDOW_END)} · Escala Semanal</span>
             <span class="flex items-center gap-3">
-              <span class="text-rose-300">Linha vermelha: Hoje (26/12)</span>
+              <span class="text-rose-300">Linha vermelha: Hoje (${formatBRShort(TODAY_ISO)})</span>
               <span class="text-emerald-300">Linha verde: Início (Seg 28/12)</span>
             </span>
           </div>
@@ -1881,7 +2226,7 @@
         }
 
         for (const task of catTasks) {
-          const span = computeSpanPercent(task.start, task.end);
+          const layout = computeTaskBarLayout(task);
           const depStatus = getTaskDependencyStatus(task);
 
           let barVisualCls = cat.barBg;
@@ -1898,6 +2243,15 @@
             barVisualCls += ' bar-waiting-dep';
           }
 
+          const hasDelaySegment = Boolean(layout.delayStart && layout.delayEnd && layout.delayDays > 0);
+          const mainSpan = computeSpanPercent(layout.mainStart, layout.mainEnd);
+          const totalSpan = hasDelaySegment
+            ? computeSpanPercent(layout.mainStart, layout.delayEnd)
+            : mainSpan;
+          const mainWidthInsidePct = hasDelaySegment && totalSpan.widthPct > 0
+            ? (mainSpan.widthPct / totalSpan.widthPct) * 100
+            : 100;
+
           const checkIcon = task.done
             ? `<svg class="w-3 h-3 text-slate-950" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>`
             : '';
@@ -1910,7 +2264,7 @@
             <button
               type="button"
               onclick="openEditTaskModal(event, '${task.id}')"
-              title="Editar tarefa e predecessoras"
+              title="Editar tarefa, data de conclusão e predecessoras"
               class="opacity-65 hover:opacity-100 text-slate-400 hover:text-sky-300 p-1 rounded transition-colors shrink-0 cursor-pointer"
               aria-label="Editar tarefa"
             >
@@ -1953,6 +2307,17 @@
                </span>`
             : '';
 
+          let statusDateBadgeHTML = '';
+          if (task.done && isValidISO(task.completedAt)) {
+            if (layout.status === 'done_late') {
+              statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0 text-[10px] font-medium text-rose-200 tabular-nums" title="Concluída com ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'} de atraso">✓ ${formatBRShort(task.completedAt)} (+${layout.delayDays}d)</span>`;
+            } else {
+              statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-300 tabular-nums" title="Concluída em ${formatBR(task.completedAt)}">✓ ${formatBRShort(task.completedAt)}</span>`;
+            }
+          } else if (layout.status === 'overdue_open') {
+            statusDateBadgeHTML = `<span class="inline-flex items-center gap-0.5 rounded border border-rose-500/55 bg-rose-500/20 px-1.5 py-0 text-[10px] font-semibold text-rose-200 tabular-nums" title="Atrasada há ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'}">⚠️ +${layout.delayDays}d atraso</span>`;
+          }
+
           const detailsToggleBtnHTML = hasDetails
             ? `<button
                  type="button"
@@ -1962,6 +2327,14 @@
                >
                  ${isExpanded ? 'Ocultar ▲' : 'Detalhes ▼'}
                </button>`
+            : '';
+
+          const delaySegmentCls = layout.status === 'done_late' ? 'bar-delay-late' : 'bar-delay-open';
+          const delaySegmentHTML = hasDelaySegment
+            ? `<span
+                 class="h-full flex-1 rounded-r-md px-1.5 flex items-center justify-center text-[10px] font-semibold text-rose-50 whitespace-nowrap overflow-hidden ${delaySegmentCls}"
+                 title="${layout.status === 'done_late' ? `Concluída com ${layout.delayDays}d de atraso (${formatBR(task.completedAt)})` : `Em atraso há ${layout.delayDays}d (até ${formatBR(TODAY_ISO)})`}"
+               >+${layout.delayDays}d</span>`
             : '';
 
           bodyHTML += `
@@ -1985,6 +2358,7 @@
                   <div class="mt-1 flex flex-wrap items-center gap-1.5">
                     <span class="text-[10px] text-slate-500 tabular-nums">${formatBRShort(task.start)} → ${formatBRShort(task.end)}</span>
                     <span class="inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-medium ${TYPE_BADGE_CLASSES[task.type]}">${TYPE_LABELS[task.type]}</span>
+                    ${statusDateBadgeHTML}
                     ${chainBadgeHTML}
                     ${waitingDepBadgeHTML}
                     ${independentBadgeHTML}
@@ -2001,21 +2375,29 @@
               <!-- Gantt Timeline Cell -->
               <div class="relative flex-1 flex items-center py-2" style="min-width:${timelineMinWidthPx}px">
                 ${bgGridHTML}
-                <button
-                  type="button"
+                <div
                   data-node-id="${task.id}"
                   onclick="toggleTask('${task.id}')"
                   onmouseenter="showTaskTooltip(event, '${task.id}')"
                   onmousemove="moveTooltip(event)"
                   onmouseleave="hideTooltip()"
-                  class="relative z-10 h-7 rounded-md px-2 flex items-center gap-1.5 text-[11px] transition-all cursor-pointer shadow-sm overflow-hidden ${barVisualCls}"
-                  style="margin-left:${span.leftPct}%; width:${span.widthPct}%; min-width: 14px;"
+                  role="button"
+                  tabindex="0"
+                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTask('${task.id}');}"
+                  class="relative z-10 h-7 flex items-center cursor-pointer shadow-sm"
+                  style="margin-left:${totalSpan.leftPct}%; width:${totalSpan.widthPct}%; min-width: 16px;"
                   aria-label="${escapeHTML(task.title)} (${formatBR(task.start)} a ${formatBR(task.end)})"
                 >
-                  ${task.done ? '<svg class="w-3.5 h-3.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>' : ''}
-                  ${depStatus.hasPredecessors && !task.done ? `<span class="shrink-0 text-[10px] leading-none" aria-hidden="true">${depStatus.isWaitingDep ? '⏳' : '🔗'}</span>` : ''}
-                  <span class="truncate">${escapeHTML(task.title)}</span>
-                </button>
+                  <span
+                    class="h-full ${hasDelaySegment ? 'rounded-l-md' : 'rounded-md'} px-2 flex items-center gap-1.5 text-[11px] transition-all overflow-hidden shrink-0 ${barVisualCls}"
+                    style="width:${mainWidthInsidePct}%;"
+                  >
+                    ${task.done ? '<svg class="w-3.5 h-3.5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>' : ''}
+                    ${depStatus.hasPredecessors && !task.done ? `<span class="shrink-0 text-[10px] leading-none" aria-hidden="true">${depStatus.isWaitingDep ? '⏳' : '🔗'}</span>` : ''}
+                    <span class="truncate">${escapeHTML(task.title)}</span>
+                  </span>
+                  ${delaySegmentHTML}
+                </div>
               </div>
             </div>
           `;
@@ -2243,12 +2625,18 @@
     function toggleTask(id) {
       const task = state.tasks.find((t) => t.id === id);
       if (!task) return;
+      const todayIso = getTodayISO();
       task.done = !task.done;
+      task.completedAt = task.done ? todayIso : null;
+      const { shiftedCount } = recalculateDependencies();
       saveState();
       renderAll();
       hideTooltip();
+      const depNote = shiftedCount > 0 ? ` · ${shiftedCount} dep. recalculada(s)` : '';
       showToast(
-        task.done ? `Concluída: "${truncate(task.title, 48)}"` : `Reaberta: "${truncate(task.title, 48)}"`,
+        task.done
+          ? `Concluída em ${formatBR(todayIso)}: "${truncate(task.title, 40)}"${depNote}`
+          : `Reaberta: "${truncate(task.title, 44)}"${depNote}`,
         task.done ? 'success' : 'info'
       );
     }
@@ -2256,12 +2644,18 @@
     function toggleDelivery(id) {
       const del = state.deliveries.find((d) => d.id === id);
       if (!del) return;
+      const todayIso = getTodayISO();
       del.received = !del.received;
+      del.receivedAt = del.received ? todayIso : null;
+      const { shiftedCount } = recalculateDependencies();
       saveState();
       renderAll();
       hideTooltip();
+      const depNote = shiftedCount > 0 ? ` · ${shiftedCount} tarefa(s) recalculada(s)` : '';
       showToast(
-        del.received ? `Entrega recebida: ${del.label}` : `Entrega pendente: ${del.label}`,
+        del.received
+          ? `Entrega recebida em ${formatBR(todayIso)}: ${del.label}${depNote}`
+          : `Entrega pendente: ${del.label}${depNote}`,
         del.received ? 'success' : 'info'
       );
     }
@@ -2610,6 +3004,19 @@
     // =========================================================================
     // EDIT TASK MODAL
     // =========================================================================
+    function handleEditDoneToggle() {
+      const doneEl = document.getElementById('edit-done');
+      const compEl = document.getElementById('edit-completed-at');
+      if (!doneEl || !compEl) return;
+      if (doneEl.checked) {
+        compEl.disabled = false;
+        if (!compEl.value) compEl.value = getTodayISO();
+      } else {
+        compEl.disabled = true;
+        compEl.value = '';
+      }
+    }
+
     function openEditTaskModal(ev, taskId) {
       ev.stopPropagation();
       const task = state.tasks.find((t) => t.id === taskId);
@@ -2627,6 +3034,13 @@
       document.getElementById('edit-type').value = task.type;
       document.getElementById('edit-start').value = task.start;
       document.getElementById('edit-end').value = task.end;
+      const doneEl = document.getElementById('edit-done');
+      const compEl = document.getElementById('edit-completed-at');
+      if (doneEl && compEl) {
+        doneEl.checked = Boolean(task.done);
+        compEl.disabled = !task.done;
+        compEl.value = task.done ? (isValidISO(task.completedAt) ? task.completedAt : getTodayISO()) : '';
+      }
       document.getElementById('edit-form-error').classList.add('hidden');
 
       renderPredecessorPicker('edit');
@@ -2656,6 +3070,8 @@
       const type = document.getElementById('edit-type').value;
       const startEl = document.getElementById('edit-start');
       const endEl = document.getElementById('edit-end');
+      const doneEl = document.getElementById('edit-done');
+      const compEl = document.getElementById('edit-completed-at');
       const errEl = document.getElementById('edit-form-error');
       const predecessors = normalizePredecessors([...editFormPredecessors], task.id);
 
@@ -2693,6 +3109,12 @@
       task.start = start;
       task.end = end;
       task.predecessors = predecessors;
+      if (doneEl) {
+        task.done = Boolean(doneEl.checked);
+        task.completedAt = task.done
+          ? (isValidISO(compEl?.value) ? compEl.value : getTodayISO())
+          : null;
+      }
 
       const { shiftedCount } = recalculateDependencies();
       saveState();
@@ -2708,6 +3130,19 @@
     // =========================================================================
     // EDIT DELIVERY MODAL
     // =========================================================================
+    function handleEditDeliveryReceivedToggle() {
+      const recEl = document.getElementById('edit-del-received');
+      const dateEl = document.getElementById('edit-del-received-at');
+      if (!recEl || !dateEl) return;
+      if (recEl.checked) {
+        dateEl.disabled = false;
+        if (!dateEl.value) dateEl.value = getTodayISO();
+      } else {
+        dateEl.disabled = true;
+        dateEl.value = '';
+      }
+    }
+
     function openEditDeliveryModal(ev, delId) {
       ev.stopPropagation();
       const del = state.deliveries.find((d) => d.id === delId);
@@ -2717,6 +3152,13 @@
       document.getElementById('edit-del-label').value = del.label;
       document.getElementById('edit-del-start').value = del.start;
       document.getElementById('edit-del-end').value = del.end;
+      const recEl = document.getElementById('edit-del-received');
+      const recDateEl = document.getElementById('edit-del-received-at');
+      if (recEl && recDateEl) {
+        recEl.checked = Boolean(del.received);
+        recDateEl.disabled = !del.received;
+        recDateEl.value = del.received ? (isValidISO(del.receivedAt) ? del.receivedAt : getTodayISO()) : '';
+      }
       document.getElementById('edit-del-error').classList.add('hidden');
 
       const depTasks = state.tasks.filter((t) => Array.isArray(t.predecessors) && t.predecessors.includes(del.id));
@@ -2750,6 +3192,8 @@
       const label = document.getElementById('edit-del-label').value.trim();
       const start = document.getElementById('edit-del-start').value;
       const end = document.getElementById('edit-del-end').value;
+      const recEl = document.getElementById('edit-del-received');
+      const recDateEl = document.getElementById('edit-del-received-at');
       const errEl = document.getElementById('edit-del-error');
 
       if (!label) {
@@ -2767,6 +3211,12 @@
       del.label = label;
       del.start = start;
       del.end = end;
+      if (recEl) {
+        del.received = Boolean(recEl.checked);
+        del.receivedAt = del.received
+          ? (isValidISO(recDateEl?.value) ? recDateEl.value : getTodayISO())
+          : null;
+      }
 
       const { shiftedCount } = recalculateDependencies();
       saveState();
@@ -2947,10 +3397,13 @@
 
     function exportJSON() {
       const payload = {
+        version: 2,
         project: 'MW Maker Lab & Projetos',
         exportedAt: new Date().toISOString(),
         window: { start: WINDOW_START, end: WINDOW_END, today: TODAY_ISO, execStart: EXEC_START_ISO },
         storageKey: STORAGE_KEY,
+        viewMode: state.viewMode,
+        categoryFilter: state.categoryFilter,
         deliveries: state.deliveries,
         tasks: state.tasks,
         backlog: state.backlog,
@@ -2965,6 +3418,43 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('Cronograma exportado em JSON com sucesso.', 'success');
+    }
+
+    function triggerImportJSON() {
+      const input = document.getElementById('input-import-json');
+      if (!input) return;
+      input.value = '';
+      input.click();
+    }
+
+    function importJSONPayload(rawText) {
+      const parsed = JSON.parse(rawText);
+      const sanitized = sanitizeLoadedState(parsed);
+      if (!sanitized) {
+        throw new Error('Estrutura JSON inválida (lista de tarefas ausente).');
+      }
+      state = sanitized;
+      recalculateDependencies();
+      saveState();
+      renderAll();
+      showToast(`Cronograma importado: ${state.tasks.length} tarefas e ${state.deliveries.length} entregas.`, 'success');
+    }
+
+    function handleImportJSONFile(ev) {
+      const file = ev.target && ev.target.files ? ev.target.files[0] : null;
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          importJSONPayload(String(reader.result || ''));
+        } catch (err) {
+          showToast('Falha ao importar JSON: ' + (err && err.message ? err.message : 'arquivo inválido'), 'error');
+        }
+      };
+      reader.onerror = () => {
+        showToast('Não foi possível ler o arquivo selecionado.', 'error');
+      };
+      reader.readAsText(file);
     }
 
     // =========================================================================
@@ -3028,9 +3518,10 @@
     function showTaskTooltip(ev, id) {
       const task = state.tasks.find((t) => t.id === id);
       if (!task) return;
-      const cat = CATEGORY_MAP[task.category];
+      const cat = CATEGORY_MAP[task.category] || CATEGORIES[0];
       const days = diffDays(parseISO(task.start), parseISO(task.end)) + 1;
       const depStatus = getTaskDependencyStatus(task);
+      const layout = computeTaskBarLayout(task);
 
       const metaBadges = [
         task.independentFromBench
@@ -3042,7 +3533,20 @@
         depStatus.isWaitingDep
           ? `<span class="inline-flex items-center rounded border border-amber-500/45 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">⏳ Aguardando dependência</span>`
           : '',
+        layout.status === 'overdue_open'
+          ? `<span class="inline-flex items-center rounded border border-rose-500/55 bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">⚠️ Atraso em aberto: ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'}</span>`
+          : '',
+        layout.status === 'done_late'
+          ? `<span class="inline-flex items-center rounded border border-rose-500/50 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">Concluída com ${layout.delayDays} ${layout.delayDays === 1 ? 'dia' : 'dias'} de atraso</span>`
+          : '',
+        layout.status === 'done_early' && layout.earlyDays > 0
+          ? `<span class="inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">Concluída ${layout.earlyDays} ${layout.earlyDays === 1 ? 'dia' : 'dias'} antes do prazo</span>`
+          : '',
       ].filter(Boolean).join('');
+
+      const completionLine = task.done && isValidISO(task.completedAt)
+        ? `<div class="text-[11px] text-emerald-300 tabular-nums">Concluída em: <strong>${formatBR(task.completedAt)}</strong></div>`
+        : '';
 
       const predsBlock = depStatus.hasPredecessors
         ? `
@@ -3076,13 +3580,14 @@
           <p class="font-medium text-slate-100 leading-snug">${escapeHTML(task.title)}</p>
           ${metaBadges ? `<div class="flex flex-wrap gap-1.5">${metaBadges}</div>` : ''}
           <div class="pt-1 border-t border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-            <span class="tabular-nums">${formatBR(task.start)} → ${formatBR(task.end)} (${days} ${days === 1 ? 'dia' : 'dias'})</span>
+            <span class="tabular-nums">Previsto: ${formatBR(task.start)} → ${formatBR(task.end)} (${days} ${days === 1 ? 'dia' : 'dias'})</span>
             <span class="text-slate-300 font-medium">${TYPE_LABELS[task.type]}</span>
-            <span class="${task.done ? 'text-emerald-400 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : 'Pendente'}</span>
+            <span class="${task.done ? 'text-emerald-400 font-semibold' : layout.status === 'overdue_open' ? 'text-rose-300 font-semibold' : 'text-amber-300'}">${task.done ? 'Concluída' : layout.status === 'overdue_open' ? 'Em atraso' : 'Pendente'}</span>
           </div>
+          ${completionLine}
           ${predsBlock}
           ${depBlock}
-          <p class="text-[10px] text-slate-500">Clique para alternar status · Lápis para editar</p>
+          <p class="text-[10px] text-slate-500">Clique para alternar status · Lápis para editar data de conclusão</p>
         </div>
       `;
       tooltipEl.classList.remove('hidden');
@@ -3098,6 +3603,9 @@
       const depInfo = depTasks.length > 0
         ? `<div class="pt-1 border-t border-slate-800/80 text-[11px] text-sky-300">🔗 Libera ${depTasks.length} ${depTasks.length === 1 ? 'tarefa' : 'tarefas'}: ${escapeHTML(depTasks.map((t) => truncate(t.title, 28)).join(', '))}</div>`
         : '';
+      const receivedInfo = del.received && isValidISO(del.receivedAt)
+        ? `<div class="text-[11px] text-emerald-300 tabular-nums">Recebida em: <strong>${formatBR(del.receivedAt)}</strong></div>`
+        : '';
 
       tooltipEl.innerHTML = `
         <div class="space-y-1">
@@ -3109,6 +3617,7 @@
           <div class="text-[11px] ${del.received ? 'text-emerald-400 font-semibold' : 'text-rose-300'}">
             Status: ${del.received ? 'Recebida' : 'Aguardando entrega'}
           </div>
+          ${receivedInfo}
           ${depInfo}
           <p class="text-[10px] text-slate-500">Clique para marcar como recebida · Lápis para alterar datas</p>
         </div>
